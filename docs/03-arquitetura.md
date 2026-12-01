@@ -29,7 +29,7 @@ flowchart LR
 
 | Camada | Escolha | Motivo |
 |---|---|---|
-| Front | HTML + CSS + **JavaScript puro** (ES modules), sem framework | Leve, e o Three.js entra direto na v2 ([ADR-002](07-decisoes.md)) |
+| Front | HTML + CSS + **JavaScript puro** (ES modules), sem framework | Leve, e o Three.js entra direto na v2 ([ADR 002](adr/002-javascript-puro-sem-framework.md)) |
 | PWA | `manifest.webmanifest` + Service Worker | Instalável e recebe push com o app fechado |
 | Servidor | **Node 20+**, HTTP nativo ou Fastify | Mesma linguagem do front e do escrithorius-3d |
 | Banco | **SQLite** (`better-sqlite3`) | Um arquivo só, sem servidor extra. Suficiente para a v1 |
