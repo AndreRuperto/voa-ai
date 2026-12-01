@@ -29,7 +29,7 @@ Como o alerta é **por voo** e não por pessoa (regra R1), 10 pessoas acompanhan
 
 | Fase | Plano | Custo fixo | Comporta |
 |---|---|---|---|
-| **Desenvolvimento e uso pessoal** (família e amigos) | **Personal** | US$ 0 (US$ 5/mês grátis) | ≈ **50 voos/mês** dentro do grátis (sem alertas: o agendador consulta o voo, [ADR 009](adr/009-plano-personal-agendador-consulta-o-voo.md)) |
+| **Desenvolvimento e uso pessoal** (família e amigos) | **Personal** | US$ 0 (US$ 5/mês grátis) | até **71 voos de 2 h/mês** dentro do grátis, contando só as consultas do agendador; buscas à parte (sem alertas: o agendador consulta o voo, [ADR 009](adr/009-plano-personal-agendador-consulta-o-voo.md); [medição](measurements/README.md)) |
 | **Lançamento público** | **Standard** | **US$ 100/mês** (mínimo, que vira crédito) | ≈ 1.000 voos/mês dentro do mínimo |
 | Escala (> 10 mil voos/mês) | Standard/Premium com desconto por volume | conforme uso | desconto progressivo a partir de US$ 1.000/mês |
 

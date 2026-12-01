@@ -26,7 +26,7 @@ const primeiro = (...isos) => isos.map(ms).find(Number.isFinite) ?? NaN;
 /**
  * De quanto em quanto tempo (min) consultar um voo sem alerta, ou null para não consultar agora.
  * Mais vezes perto da decolagem e do pouso, poucas no cruzeiro; antes de 20 min da saída ficam só os marcos.
- * Custo (US$ 0,005 cada): ~14 consultas num voo de 2 h, ~25 num de 12 h. Ver ADR-009.
+ * Custo (US$ 0,005 cada): 14 consultas num voo de 2 h, 28 num de 12 h (scripts/medir-custo.js). Ver ADR-009.
  */
 export function intervaloDeConsulta(d, t, { modoEconomico = false } = {}) {
   if (!d || d.cancelled || d.actual_in) return null;
