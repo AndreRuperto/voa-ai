@@ -32,7 +32,7 @@ npm test          # node --test
 | 04 | [Integração AeroAPI](docs/04-integracao-aeroapi.md) | Endpoints, alertas e payload do webhook |
 | 05 | [Custos](docs/05-custos.md) | Custo por voo, planos e limites |
 | 06 | [v2 · 3D](docs/06-v2-3d.md) | Visão da versão 3D |
-| 07 | [Decisões](docs/07-decisoes.md) | ADRs |
+| 07 | [Decisões](docs/adr/README.md) | ADRs |
 | 08 | [Roadmap](docs/08-roadmap.md) | Marcos e checklist |
 | 09 | [Direção visual](docs/09-direcao-visual.md) | Tokens, tipografia, componentes, telas e o [protótipo v1](prototipo/index.html) |
 | 10 | [Design](docs/10-design.md) | Identidade e prancha de design (`/design`) |

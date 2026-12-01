@@ -49,7 +49,7 @@ O nome brinca com o *"tô indo aí"*: a pessoa está **voando aí**, até você.
 | 04 | [Integração AeroAPI](04-integracao-aeroapi.md) | Endpoints usados, alertas, payload do webhook |
 | 05 | [Custos](05-custos.md) | Custo por voo, escolha de plano e limites |
 | 06 | [v2 · 3D](06-v2-3d.md) | Visão da versão 3D |
-| 07 | [Decisões](07-decisoes.md) | Registro das decisões de arquitetura |
+| 07 | [Decisões](adr/README.md) | Registro das decisões de arquitetura (ADRs) |
 | 08 | [Roadmap](08-roadmap.md) | Marcos e checklist |
 | 09 | [Direção visual](09-direcao-visual.md) | Tokens, tipografia, componentes e telas da v1 |
 | — | [AeroAPI (como gerar o PDF)](aeroapi/README.md) | Referência completa da API |

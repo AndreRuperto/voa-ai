@@ -1,5 +1,13 @@
 # Próximos passos
 
+## 01/12 — ADRs em `docs/adr/` (branch `docs/adrs`)
+- As 9 decisões de `docs/07-decisoes.md` viraram um arquivo cada em [docs/adr/](docs/adr/README.md), no formato do
+  clareza-no-voto e do agregador-vagas, agora com alternativas e "revisitar quando". O `07-decisoes.md` aponta para lá.
+- Novas: 010 (só convidados geram consulta paga), 011 (IP do limite pelo último X-Forwarded-For, IPv6 por /64) e
+  012 (CSP estrita com hash do importmap), todas da revisão de segurança de 26/11.
+- A ADR 005 corrigida: o código usa `node:sqlite`, não `better-sqlite3`.
+- [ ] Medições versionadas (`docs/measurements/`): custo por voo e consultas por fase, saídos de um script.
+
 **Data:** 15/11/2026 · **Branch:** `claude/camera-no-painel-do-voo` (a partir da `main` com os PRs até o #22)
 
 ## O que mudou nesta sessão: o app real existe
@@ -23,7 +31,7 @@ Os dados simulados saíram. O app agora tem servidor e telas de verdade, seguind
 
 - Chave em `AEROAPI_KEY` no `.env` e no Railway (produção responde `"aeroapi": true`). `GET /account/usage` respondeu 200.
 - O plano Personal **não tem alertas nem `/canonical`** (401 "only available on Standard and Premium tiers"). Busca por número, voo por id e busca por rota funcionam.
-- Sem alertas, o agendador consulta o voo por fase e avisa decolou, pousou, portão, cancelado e desviado ([ADR-009](docs/07-decisoes.md#adr-009--plano-personal-o-agendador-consulta-o-voo)). Testado contra a AeroAPI real: `TP103` achado sem `/canonical`, US$ 0,005.
+- Sem alertas, o agendador consulta o voo por fase e avisa decolou, pousou, portão, cancelado e desviado ([ADR 009](docs/adr/009-plano-personal-agendador-consulta-o-voo.md)). Testado contra a AeroAPI real: `TP103` achado sem `/canonical`, US$ 0,005.
 - [ ] Depois do merge: acompanhar um voo real que decole em breve e conferir os avisos no celular e o custo no admin
 - [ ] Se o app abrir ao público: plano Standard (licença) e, com ele, os alertas voltam sozinhos
 

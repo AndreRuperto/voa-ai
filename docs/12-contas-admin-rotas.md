@@ -1,7 +1,7 @@
 # 12 · Contas Google, busca por rota e painel de admin
 
 > Status: **especificação + protótipo**. Design na prancha [Voa Aí · Design](https://claude.ai/artifact/6LYsBMUph2SRaWdULXAn14) (seção "Contas, rotas e admin") e protótipo navegável em [`prototipo/v2/`](../prototipo/v2/index.html) e [`prototipo/admin/`](../prototipo/admin/index.html), com dados simulados.
-> Decisões em [ADR-006](07-decisoes.md#adr-006--conta-google-opcional) e [ADR-007](07-decisoes.md#adr-007--busca-por-rota-de-aeroporto-a-aeroporto).
+> Decisões em [ADR 006](adr/006-conta-google-opcional.md) e [ADR 007](adr/007-busca-por-rota.md).
 
 ## Resumo
 
