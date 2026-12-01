@@ -1,0 +1,417 @@
+{
+  "medido_em": "2026-12-01T07:29:30Z",
+  "commit_local": "5bdc30d",
+  "metodo": "simulação minuto a minuto do laço do agendador com intervaloDeConsulta do código; sem AeroAPI, sem banco; ninguém abre a página do voo",
+  "preco_por_consulta_usd": 0.005,
+  "credito_mensal_usd": 5,
+  "resultados": [
+    {
+      "cenario": "voo de 2 h no horário",
+      "parametros": {
+        "nome": "voo de 2 h no horário",
+        "inscricao": -240,
+        "duracao": 120,
+        "atraso": 0,
+        "taxi": 15,
+        "portao": 10
+      },
+      "consultas": 14,
+      "custo_usd": 0.07,
+      "linha_do_tempo": [
+        {
+          "minuto": -240,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": -180,
+          "motivo": "marco 180 min"
+        },
+        {
+          "minuto": -60,
+          "motivo": "marco 60 min"
+        },
+        {
+          "minuto": -15,
+          "motivo": "marco 15 min"
+        },
+        {
+          "minuto": -5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 15,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 60,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 95,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 105,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 115,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 125,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 135,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 145,
+          "motivo": "fase (10 min)"
+        }
+      ]
+    },
+    {
+      "cenario": "voo de 12 h no horário",
+      "parametros": {
+        "nome": "voo de 12 h no horário",
+        "inscricao": -240,
+        "duracao": 720,
+        "atraso": 0,
+        "taxi": 15,
+        "portao": 10
+      },
+      "consultas": 28,
+      "custo_usd": 0.14,
+      "linha_do_tempo": [
+        {
+          "minuto": -240,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": -180,
+          "motivo": "marco 180 min"
+        },
+        {
+          "minuto": -60,
+          "motivo": "marco 60 min"
+        },
+        {
+          "minuto": -15,
+          "motivo": "marco 15 min"
+        },
+        {
+          "minuto": -5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 15,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 60,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 105,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 150,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 195,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 240,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 285,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 330,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 375,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 420,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 465,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 510,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 555,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 600,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 645,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 690,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 700,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 710,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 720,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 730,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 740,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 750,
+          "motivo": "fase (10 min)"
+        }
+      ]
+    },
+    {
+      "cenario": "voo de 2 h com 3 h de atraso",
+      "parametros": {
+        "nome": "voo de 2 h com 3 h de atraso",
+        "inscricao": -240,
+        "duracao": 120,
+        "atraso": 180,
+        "taxi": 15,
+        "portao": 10
+      },
+      "consultas": 14,
+      "custo_usd": 0.07,
+      "linha_do_tempo": [
+        {
+          "minuto": -240,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": -180,
+          "motivo": "marco 180 min"
+        },
+        {
+          "minuto": -60,
+          "motivo": "marco 60 min"
+        },
+        {
+          "minuto": -15,
+          "motivo": "marco 15 min"
+        },
+        {
+          "minuto": 175,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 185,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 195,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 240,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 275,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 285,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 295,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 305,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 315,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 325,
+          "motivo": "fase (10 min)"
+        }
+      ]
+    },
+    {
+      "cenario": "voo de 2 h, inscrição com o avião no ar",
+      "parametros": {
+        "nome": "voo de 2 h, inscrição com o avião no ar",
+        "inscricao": 60,
+        "duracao": 120,
+        "atraso": 0,
+        "taxi": 15,
+        "portao": 10
+      },
+      "consultas": 7,
+      "custo_usd": 0.035,
+      "linha_do_tempo": [
+        {
+          "minuto": 60,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": 95,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 105,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 115,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 125,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 135,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 145,
+          "motivo": "fase (10 min)"
+        }
+      ]
+    },
+    {
+      "cenario": "voo de 2 h no horário, modo econômico",
+      "parametros": {
+        "nome": "voo de 2 h no horário, modo econômico",
+        "inscricao": -240,
+        "duracao": 120,
+        "atraso": 0,
+        "taxi": 15,
+        "portao": 10,
+        "modoEconomico": true
+      },
+      "consultas": 13,
+      "custo_usd": 0.065,
+      "linha_do_tempo": [
+        {
+          "minuto": -240,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": -180,
+          "motivo": "marco 180 min"
+        },
+        {
+          "minuto": -60,
+          "motivo": "marco 60 min"
+        },
+        {
+          "minuto": -15,
+          "motivo": "marco 15 min"
+        },
+        {
+          "minuto": -5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 5,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 15,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 60,
+          "motivo": "fase (45 min)"
+        },
+        {
+          "minuto": 95,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 105,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 115,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 125,
+          "motivo": "fase (10 min)"
+        },
+        {
+          "minuto": 135,
+          "motivo": "fase (10 min)"
+        }
+      ]
+    },
+    {
+      "cenario": "voo de 2 h cancelado 2 h antes",
+      "parametros": {
+        "nome": "voo de 2 h cancelado 2 h antes",
+        "inscricao": -240,
+        "duracao": 120,
+        "atraso": 0,
+        "taxi": 15,
+        "portao": 10,
+        "cancelaEm": -120
+      },
+      "consultas": 3,
+      "custo_usd": 0.015,
+      "linha_do_tempo": [
+        {
+          "minuto": -240,
+          "motivo": "inscrição"
+        },
+        {
+          "minuto": -180,
+          "motivo": "marco 180 min"
+        },
+        {
+          "minuto": -60,
+          "motivo": "marco 60 min"
+        }
+      ]
+    }
+  ]
+}

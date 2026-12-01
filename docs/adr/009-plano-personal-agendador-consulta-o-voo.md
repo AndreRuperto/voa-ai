@@ -45,8 +45,10 @@ inscrição.
 ## Consequências
 
 - O aviso pode chegar até cerca de 10 min depois do evento, contra segundos no webhook.
-- O custo é parecido com o dos alertas: umas 14 consultas (US$ 0,07) num voo de 2 h e umas 25 (US$ 0,13) num de 12 h,
-  contra cerca de US$ 0,08 em alertas. O crédito de US$ 5/mês cobre uns 50 voos curtos.
+- O custo é parecido com o dos alertas: 14 consultas (US$ 0,07) num voo de 2 h e 28 (US$ 0,14) num de 12 h, contra
+  cerca de US$ 0,08 em alertas. Só com as consultas do agendador, o crédito de US$ 5/mês cobre 71 voos de 2 h; as
+  buscas de quem procura o voo ficam à parte. Números de `scripts/medir-custo.js`
+  ([medição de 01/12](../measurements/README.md)); a estimativa original para 12 h era de 25 consultas.
 - O Personal permite 10 consultas por minuto; o cliente espera e tenta de novo quando recebe 429.
 - As recusas 401 e 403 aparecem no painel, com custo zero.
 
