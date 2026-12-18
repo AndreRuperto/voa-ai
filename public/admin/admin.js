@@ -65,8 +65,12 @@ document.addEventListener('error', (e) => {
   if (img instanceof HTMLImageElement && img.dataset.inicial != null) img.replaceWith(document.createTextNode(img.dataset.inicial));
 }, true);
 
-/** 404 de /api/admin/* = sessão de admin acabou: volta para a porta. */
-function tratarErro(e) { if (e?.status === 404) { eu = null; portao('Sua sessão de admin acabou. Entre de novo com uma conta de administrador.'); return true; } return false; }
+/** 404 de /api/admin/* pode ser a sessão de admin que acabou ou uma regra (conta apagada, voo já limpo).
+    O erro aparece na hora; só volta para a porta se /api/eu confirmar que a conta não é mais admin. */
+function tratarErro(e) {
+  if (e?.status === 404) get('/api/eu').then(r => { if (!r?.conta?.admin) { eu = null; portao('Sua sessão de admin acabou. Entre de novo com uma conta de administrador.'); } }).catch(() => {});
+  return false;
+}
 
 /* ============================================================ ENTRADA */
 let gsi = null;

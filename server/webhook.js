@@ -40,11 +40,12 @@ export async function verificarAtraso(ctx, faFlightId) {
 }
 
 /**
- * Avisa um evento uma vez só (R7), pela chave alert_id|evento|horário.
+ * Avisa um evento uma vez só (R7), pela chave alert_id|evento|horário dentro do mesmo voo. Sem alerta, a chave
+ * de cancelado/desviado é igual em todos os voos; por isso a busca filtra pelo fa_flight_id.
  * @returns {Promise<boolean>} se avisou
  */
 export async function avisarUmaVez(ctx, { chave, evento, faFlightId, eventoId = null, desvio = null }) {
-  const ja = ctx.db.prepare('SELECT 1 FROM EVENTO WHERE chave = ? AND notificado = 1 LIMIT 1').get(chave);
+  const ja = ctx.db.prepare('SELECT 1 FROM EVENTO WHERE chave = ? AND fa_flight_id = ? AND notificado = 1 LIMIT 1').get(chave, faFlightId);
   if (ja) return false;
   const l = lerVoo(ctx.db, faFlightId);
   if (!l) return false;

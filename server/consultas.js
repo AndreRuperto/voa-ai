@@ -17,7 +17,8 @@ const ATUALIZAR_APOS_MS = 15 * MIN;
 const diaIso = (t) => new Date(t).toISOString().slice(0, 10);
 
 /**
- * R4: aceita de "hoje" até +2 dias. "Hoje" é o dia UTC de 12 h atrás, para quem está a oeste de Greenwich à noite.
+ * R4: aceita de "hoje" até +2 dias. "Hoje" é o dia UTC de 12 h atrás, para quem está a oeste de Greenwich à noite;
+ * o máximo tem a mesma folga de 12 h para quem está a leste (o app oferece +2 pela data local).
  * @returns {string} a data validada
  */
 export function validarData(data, agora) {
@@ -25,7 +26,7 @@ export function validarData(data, agora) {
     throw new ErroRegra(400, 'invalido', 'Data inválida. Use o formato AAAA-MM-DD.');
   }
   const min = diaIso(agora.getTime() - 12 * 60 * MIN);
-  const max = diaIso(agora.getTime() + 2 * DIA);
+  const max = diaIso(agora.getTime() + 12 * 60 * MIN + 2 * DIA);
   if (data < min || data > max) throw new ErroRegra(400, 'invalido', 'Dá para acompanhar voos de hoje até daqui a 2 dias.');
   return data;
 }
