@@ -147,6 +147,16 @@ export async function rodarCiclo(ctx) {
     }
   }
 
+  // 1c. Sem alerta: a página do voo (ou outra busca) pode gravar o cancelamento ou a chegada ao portão antes do
+  // agendador, e o voo sai da lista acima. Avisa o que ficou pendente (sem custo na AeroAPI; a deduplicação evita
+  // repetir). Só voos atualizados nas últimas 6 h, para não mandar aviso velho depois de o servidor ficar parado.
+  const terminados = db.prepare(`SELECT DISTINCT v.fa_flight_id FROM VOO v JOIN INSCRICAO i ON i.fa_flight_id = v.fa_flight_id
+                                 WHERE v.alert_id IS NULL AND (v.cancelado = 1 OR v.actual_in IS NOT NULL) AND v.atualizado_em >= ?`)
+    .all(new Date(t - 6 * 60 * MIN).toISOString());
+  for (const { fa_flight_id: fa } of terminados) {
+    try { await avisarPendentes(ctx, fa, { modoEconomico: cfg.modo_economico }); } catch (e) { console.warn(`[agendador] ${fa}: ${e.message}`); }
+  }
+
   // 2b. Viagens com conexão: avisa se a troca de avião ficou apertada ou deve ser perdida (sem custo na AeroAPI).
   try { await verificarConexoes(ctx); } catch (e) { console.warn(`[agendador] conexões: ${e.message}`); }
 

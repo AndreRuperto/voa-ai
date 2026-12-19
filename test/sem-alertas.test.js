@@ -2,7 +2,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararAmbiente, aeroapiFalsa, subir, vooAeroapi, SUB } from './ajuda.js';
-import { rodarCiclo, intervaloDeConsulta } from '../server/agendador.js';
+import { rodarCiclo, intervaloDeConsulta, avisarPendentes } from '../server/agendador.js';
+import { salvarVoo } from '../server/voos.js';
 
 prepararAmbiente();
 const FA = 'TAP103-1763000000-schedule-0001';
@@ -137,5 +138,69 @@ test('quem começa a acompanhar com o avião no ar não recebe "decolou"', async
     assert.match(s2.pushes.at(-1).corpo, /^🛬 O voo da Pai pousou/);
   } finally {
     await s2.fechar();
+  }
+});
+
+test('dois voos cancelados sem alerta: cada um avisa os seus inscritos (a deduplicação é por voo)', async () => {
+  const FA3 = 'TAP105-1763000000-schedule-0003', FA4 = 'AZU200-1763000000-schedule-0004';
+  const v3 = vooAeroapi({ fa_flight_id: FA3, ident: 'TAP105', ident_iata: 'TP105' });
+  const v4 = vooAeroapi({ fa_flight_id: FA4, ident: 'AZU200', ident_iata: 'AD200' });
+  const api3 = aeroapiFalsa({
+    'POST /alerts': () => RECUSA,
+    [`GET /flights/${FA3}`]: () => ({ status: 200, json: { flights: [v3] } }),
+    [`GET /flights/${FA4}`]: () => ({ status: 200, json: { flights: [v4] } }),
+  });
+  const s3 = await subir({ fetch: api3.buscar, agora: new Date('2026-11-14T11:00:00Z') });
+  try {
+    for (const [fa, n, apelido] of [[FA3, 3, 'Tia'], [FA4, 4, 'Avó']]) {
+      const r = await s3.cliente().pedir('/api/inscricoes', { metodo: 'POST', corpo: { fa_flight_id: fa, apelido, push: SUB(n) } });
+      assert.equal(r.status, 201);
+    }
+    for (const v of [v3, v4]) salvarVoo(s3.db, { ...v, cancelled: true, status: 'Cancelled' }, s3.relogio.atual);
+    assert.equal(await avisarPendentes(s3.ctx, FA3), 'cancelled');
+    assert.equal(await avisarPendentes(s3.ctx, FA4), 'cancelled', 'o cancelamento de outro voo não bloqueia este');
+    assert.deepEqual(s3.pushes.map((p) => p.endpoint).sort(), [SUB(3).endpoint, SUB(4).endpoint]);
+    assert.equal(await avisarPendentes(s3.ctx, FA4), null, 'no mesmo voo, não repete');
+  } finally {
+    await s3.fechar();
+  }
+});
+
+test('a página do voo grava o cancelamento ou a chegada ao portão antes do agendador: o aviso sai mesmo assim', async () => {
+  const FA5 = 'TAP106-1763000000-schedule-0005', FA6 = 'TAP107-1763000000-schedule-0006';
+  let v5 = vooAeroapi({ fa_flight_id: FA5, ident: 'TAP106', ident_iata: 'TP106' });
+  let v6 = vooAeroapi({ fa_flight_id: FA6, ident: 'TAP107', ident_iata: 'TP107' });
+  const api5 = aeroapiFalsa({
+    'POST /alerts': () => RECUSA,
+    [`GET /flights/${FA5}`]: () => ({ status: 200, json: { flights: [v5] } }),
+    [`GET /flights/${FA6}`]: () => ({ status: 200, json: { flights: [v6] } }),
+  });
+  const s5 = await subir({ fetch: api5.buscar, agora: new Date('2026-11-14T11:00:00Z') });
+  try {
+    for (const [fa, n, apelido] of [[FA5, 5, 'Prima'], [FA6, 6, 'Irmã']]) {
+      const r = await s5.cliente().pedir('/api/inscricoes', { metodo: 'POST', corpo: { fa_flight_id: fa, apelido, push: SUB(n) } });
+      assert.equal(r.status, 201);
+    }
+    // 1) cancelamento trazido pela página
+    s5.relogio.atual = new Date('2026-11-14T11:30:00Z');
+    v5 = { ...v5, cancelled: true, status: 'Cancelled' };
+    assert.equal((await s5.cliente().pedir(`/api/voos/${encodeURIComponent(FA5)}`)).status, 200);
+    assert.equal(s5.db.prepare('SELECT cancelado FROM VOO WHERE fa_flight_id = ?').get(FA5).cancelado, 1);
+    await rodarCiclo(s5.ctx);
+    assert.deepEqual(s5.pushes.filter((p) => p.endpoint === SUB(5).endpoint).map((p) => p.corpo), ['❌ O voo da Prima foi cancelado pela companhia']);
+
+    // 2) pouso e chegada ao portão trazidos juntos pela página
+    s5.relogio.atual = new Date('2026-11-14T23:45:00Z');
+    v6 = { ...v6, actual_off: '2026-11-14T15:17:00Z', actual_on: '2026-11-14T23:21:00Z', actual_in: '2026-11-14T23:33:00Z' };
+    assert.equal((await s5.cliente().pedir(`/api/voos/${encodeURIComponent(FA6)}`)).status, 200);
+    await rodarCiclo(s5.ctx);
+    const doPortao = () => s5.pushes.filter((p) => p.endpoint === SUB(6).endpoint);
+    assert.match(doPortao().at(-1)?.corpo ?? '', /^✅ A Irmã chegou ao portão/);
+
+    const n = s5.pushes.length;
+    await rodarCiclo(s5.ctx);
+    assert.equal(s5.pushes.length, n, 'não repete');
+  } finally {
+    await s5.fechar();
   }
 });
