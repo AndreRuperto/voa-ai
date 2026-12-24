@@ -55,10 +55,10 @@ test('R7: o mesmo evento repetido não gera outro aviso (mas é registrado e cob
 
 test('atraso: chegada escorregou ≥ 15 min → aviso; mesmo atraso não repete', async () => {
   s.pushes.length = 0;
-  const atrasado = flightWebhook({ actual_off: '2026-11-14T15:12:00Z', estimated_in: '2026-11-15T00:15:00Z' });
+  const atrasado = flightWebhook({ actual_off: '2026-11-14T15:12:00Z', estimated_on: '2026-11-15T00:05:00Z', estimated_in: '2026-11-15T00:15:00Z' });
   await entregar({ event_code: 'change', alert_id: alertId(), flight: atrasado });
   assert.equal(s.pushes.length, 1);
-  assert.match(s.pushes[0].corpo, /^🕒 O voo da Mãe está atrasado 35 min\. Nova chegada: 21:15$/);
+  assert.match(s.pushes[0].corpo, /^🕒 O voo da Mãe está atrasado 35 min\. Nova chegada: 21:05$/);
   await entregar({ event_code: 'change', alert_id: alertId(), flight: atrasado });
   assert.equal(s.pushes.length, 1, 'atraso igual não avisa de novo');
 });

@@ -55,7 +55,7 @@ sequenceDiagram
 | `diverted` | Desviado | ⚠️ O voo da **Mãe** foi **desviado** para Campinas |
 | *(atraso, ver abaixo)* | Atraso ≥ 15 min | 🕒 O voo da **Mãe** está **atrasado 35 min**. Nova chegada: **19:15** |
 
-Sem apelido, a mensagem usa o número do voo ("O voo TAP103 decolou…").
+Sem apelido, a mensagem usa o número do voo no mesmo código da tela ("O voo TP103 decolou…").
 Os horários são exibidos **no fuso do aeroporto de destino**, que é o que importa para quem espera.
 
 ### Detecção de atraso

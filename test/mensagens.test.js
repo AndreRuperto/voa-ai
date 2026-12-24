@@ -20,7 +20,7 @@ const corpo = (ev, op = {}, v = voo) => montarMensagem(ev, v, { apelido: 'Mãe',
 test('out', () => assert.equal(corpo('out'), '🚪 O voo da Mãe saiu do portão em Lisboa'));
 
 test('off e departure', () => {
-  assert.equal(corpo('off'), '🛫 O voo da Mãe decolou de Lisboa. Chegada prevista às 18:40');
+  assert.equal(corpo('off'), '🛫 O voo da Mãe decolou de Lisboa. Chegada prevista às 18:30');
   assert.equal(corpo('departure'), corpo('off'));
 });
 
@@ -43,13 +43,18 @@ test('diverted', () => {
 });
 
 test('atraso', () => {
-  const atrasado = { ...voo, atraso_min: 35, horarios: { ...voo.horarios, chegada_estimada: '2026-12-20T22:15:00Z' } };
-  assert.equal(corpo('atraso', {}, atrasado), '🕒 O voo da Mãe está atrasado 35 min. Nova chegada: 19:15');
+  const atrasado = { ...voo, atraso_min: 35, horarios: { ...voo.horarios, pouso_estimado: '2026-12-20T22:05:00Z', chegada_estimada: '2026-12-20T22:15:00Z' } };
+  // a mesma hora do "Chega em GRU" da tela: o pouso (19:05), não a chegada ao portão (19:15)
+  assert.equal(corpo('atraso', {}, atrasado), '🕒 O voo da Mãe está atrasado 35 min. Nova chegada: 19:05');
 });
 
-test('sem apelido usa o número do voo', () => {
-  assert.equal(montarMensagem('off', voo).corpo, '🛫 O voo TAP103 decolou de Lisboa. Chegada prevista às 18:40');
-  assert.equal(montarMensagem('in', voo).corpo, '✅ O voo TAP103 chegou ao portão. Desembarque em breve');
+test('sem apelido usa o mesmo código da tela (IATA)', () => {
+  assert.equal(montarMensagem('off', voo).corpo, '🛫 O voo TP103 decolou de Lisboa. Chegada prevista às 18:30');
+  assert.equal(montarMensagem('in', voo).corpo, '✅ O voo TP103 chegou ao portão. Desembarque em breve');
+});
+
+test('sem código IATA, usa o ident', () => {
+  assert.equal(montarMensagem('in', { ...voo, ident_iata: null }).corpo, '✅ O voo TAP103 chegou ao portão. Desembarque em breve');
 });
 
 test('horário no fuso do destino', () => {
