@@ -19,6 +19,10 @@ export function hora(iso, fuso) {
   }
 }
 
+// Os mesmos do app (public/app.js, `codigo` e `pousoDe`): o aviso tem que bater com a tela.
+const codigoDoVoo = (v) => v.ident_iata || v.ident || '';
+const chegadaNaTela = (h) => h.pouso_estimado || h.pouso_previsto || h.chegada_estimada || h.chegada_prevista;
+
 const nomeLugar = (l) => l?.cidade || l?.nome || l?.iata || l?.icao || 'o destino';
 
 /**
@@ -33,7 +37,7 @@ export function montarMensagem(evento, voo, { apelido = null, agora = new Date()
   const codigo = evento === 'atraso' ? 'atraso' : EVENTO_NORMALIZADO[evento];
   if (!codigo) return null;
   const nome = (apelido || '').trim();
-  const doVoo = nome ? `O voo da ${nome}` : `O voo ${voo.ident || voo.ident_iata}`;
+  const doVoo = nome ? `O voo da ${nome}` : `O voo ${codigoDoVoo(voo)}`;
   const fuso = voo.destino?.fuso;
   const h = voo.horarios || {};
   const origem = nomeLugar(voo.origem);
@@ -45,7 +49,7 @@ export function montarMensagem(evento, voo, { apelido = null, agora = new Date()
       corpo = `🚪 ${doVoo} saiu do portão em ${origem}`;
       break;
     case 'off': {
-      const chegada = hora(h.chegada_estimada || h.pouso_estimado || h.chegada_prevista || h.pouso_previsto, fuso);
+      const chegada = hora(chegadaNaTela(h), fuso);
       corpo = `🛫 ${doVoo} decolou de ${origem}` + (chegada ? `. Chegada prevista às ${chegada}` : '');
       break;
     }
@@ -72,7 +76,7 @@ export function montarMensagem(evento, voo, { apelido = null, agora = new Date()
       break;
     }
     case 'atraso': {
-      const nova = hora(h.chegada_estimada || h.pouso_estimado, fuso);
+      const nova = hora(chegadaNaTela(h), fuso);
       corpo = `🕒 ${doVoo} está atrasado ${voo.atraso_min} min` + (nova ? `. Nova chegada: ${nova}` : '');
       break;
     }

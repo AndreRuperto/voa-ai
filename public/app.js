@@ -519,7 +519,7 @@ const vooEscolhido = () => confVoos.find(v => v.fa_flight_id === $('input[name="
 function pintarPrevia() {
   const v = vooEscolhido(); if (!v) return;
   const n = apelido.value.trim();
-  previa.textContent = `🛫 O voo ${n ? 'de ' + n : codigo(v)} decolou de ${cidade(v.origem)}. Chegada prevista às ${hora(chegadaDe(v), fusoDe(v))}`;
+  previa.textContent = `🛫 O voo ${n ? 'de ' + n : codigo(v)} decolou de ${cidade(v.origem)}. Chegada prevista às ${hora(pousoDe(v), fusoDe(v))}`;
 }
 apelido.addEventListener('input', pintarPrevia);
 
