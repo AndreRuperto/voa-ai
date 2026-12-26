@@ -35,6 +35,8 @@ e é da mesma pessoa (mesmo apelido, ou um dos dois sem apelido).
   que a planejada (apertada, depois pode perder) e uma vez quando ela volta ao normal.
 - Se o primeiro voo está atrasado sem novo horário, o risco conta do mais cedo que ele pode chegar (desde 26/12/2026). A
   junção dos trechos continua pela hora da companhia, para a viagem não se separar enquanto o atraso cresce.
+- Se o segundo voo também está no chão sem novo horário, o app não acusa perda: diz que ainda não dá para saber e não
+  manda push até a companhia dar a hora.
 - Uma conexão que a companhia já vendeu apertada não gera aviso. Cancelado e desviado ficam com o aviso do próprio voo.
 - Uma ida e volta no mesmo dia, com o mesmo apelido e menos de 24 h de intervalo, é lida como conexão.
 

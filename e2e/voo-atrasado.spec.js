@@ -98,9 +98,9 @@ test('Meus voos: conexão em risco com o primeiro voo sem novo horário', async 
   const b = (sai) => ({ ...voo({ fa_flight_id: 'GLO2-1', ident: 'GLO2', ident_iata: 'G32', estado: 'previsto', taxiando: false, atraso_min: 0, sem_novo_horario: null,
     origem: a.destino, destino: lugar('CNF', 'SBCF', 'Confins', 'Belo Horizonte', -19.6244, -43.9719) }),
   horarios: { saida_prevista: sai, saida_estimada: sai, chegada_prevista: '2026-12-26T16:30:00Z', chegada_estimada: '2026-12-26T16:30:00Z' } });
-  let sai = '2026-12-26T14:00:00Z';   // 11:00: antes do mais cedo que o primeiro pode chegar
+  let sai = '2026-12-26T14:00:00Z', semHora = false;   // 11:00: antes do mais cedo que o primeiro pode chegar
   await page.clock.setFixedTime(new Date('2026-12-26T13:31:00Z'));
-  await page.route('**/api/inscricoes', (r) => r.fulfill({ json: { inscricoes: [{ id: 'i1', apelido: null, voo: a }, { id: 'i2', apelido: null, voo: b(sai) }] } }));
+  await page.route('**/api/inscricoes', (r) => r.fulfill({ json: { inscricoes: [{ id: 'i1', apelido: null, voo: a }, { id: 'i2', apelido: null, voo: semHora ? { ...b(sai), estado: 'no_portao', sem_novo_horario: { saida_minima: '2026-12-26T14:20:00Z', pouso_minimo: '2026-12-26T16:40:00Z', chegada_minima: '2026-12-26T16:50:00Z' } } : b(sai) }] } }));
   await page.goto('/#meus-voos');
   const linha = page.locator('.conexao');
   await expect(linha).toHaveText('Pode perder a conexão em Rio de Janeiro: o voo está sem novo horário e chega só depois das 11:12');
@@ -109,4 +109,9 @@ test('Meus voos: conexão em risco com o primeiro voo sem novo horário', async 
   sai = '2026-12-26T14:42:00Z';
   await page.reload();
   await expect(linha).toHaveText('Conexão apertada em Rio de Janeiro: no máximo 30 min para trocar de avião');
+  semHora = true;   // o segundo também passou da hora e a companhia não deu outra
+  await page.reload();
+  await expect(linha).toHaveText('Conexão em Rio de Janeiro: o próximo voo atrasou e está sem novo horário. Ainda não dá para saber quanto tempo sobra');
+  await expect(linha).toHaveClass(/conexao--atencao/);
+  await capturar(page, 'conexao-indefinida', info);
 });

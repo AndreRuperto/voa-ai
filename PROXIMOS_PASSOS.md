@@ -17,8 +17,9 @@ Teste real com o G3 1010 (CGH → SDU), que ficou mais de 1 h taxiando sem o app
   reproduzida só com um navegador simulado que não responde.
 - [x] Push num voo real: a notificação chegou no celular do André com o G3 1010 (26/12)
 - [ ] Conferir num voo real o push de atraso sem horário
-- [x] Conexões (`public/viagens.js`): um voo sem novo horário acusa conexão em risco, na tela e no push (branch
-  `fix/conexao-sem-novo-horario`). Falta ver num voo real.
+- [x] Conexões (`public/viagens.js`): um voo sem novo horário acusa conexão em risco, na tela e no push (PR 9).
+  Se o segundo voo também está sem horário, diz que não dá para saber e não manda push (branch
+  `fix/conexao-segundo-voo-sem-horario`). Falta ver num voo real.
 - [x] Prancha: placa "Taxiando" e trajeto com o avião (mesma prancha)
 - [x] "Taxiando" num voo real: LA 3122, saída do portão às 11:33 (26/12)
 

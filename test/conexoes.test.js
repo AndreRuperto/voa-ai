@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abrirBanco } from '../server/db.js';
-import { salvarVoo } from '../server/voos.js';
+import { salvarVoo, lerVoo, vooDaLinha } from '../server/voos.js';
 import { verificarConexoes, mensagemConexao } from '../server/conexoes.js';
 import { vooAeroapi } from './ajuda.js';
 
@@ -78,6 +78,17 @@ test('atrasado sem novo horário: avisa o risco pelo mais cedo que dá, sem inve
   c.mudar(leg1(14.2, { actual_off: iso(.4) }), 3);               // a companhia deu horário novo, e sobra tempo
   assert.equal(await verificarConexoes(c.ctx), 1);
   assert.equal(c.pushes[2].titulo, 'Conexão em Dubai em dia');
+});
+
+test('segundo voo também sem novo horário: nenhum aviso até a companhia dizer a hora', async () => {
+  const c = cenario(leg1(16.6, { actual_off: iso(.2) }));       // chega depois da saída antiga (16 h)
+  c.mudar(leg2(), 16.55);                                        // mas o próximo passou da hora e continua no chão
+  const agora = c.ctx.agora();
+  assert.equal(vooDaLinha(lerVoo(c.db, 'EK318-1'), agora).sem_novo_horario.saida_minima, agora.toISOString());   // não sai antes de agora
+  assert.equal(await verificarConexoes(c.ctx), 0);
+  c.mudar(leg2({ estimated_out: iso(17), estimated_off: iso(17.2) }), 16.6);   // agora tem hora: 24 min
+  assert.equal(await verificarConexoes(c.ctx), 1);
+  assert.equal(c.pushes[0].titulo, 'Conexão apertada em Dubai');
 });
 
 test('sem novo horário não vira "conexão em dia"', async () => {

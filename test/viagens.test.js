@@ -53,6 +53,18 @@ test('voo atrasado sem novo horário: a escala conta do mais cedo que ele pode c
   assert.equal(agruparViagens([insc(sem(22)), insc(b)]).length, 1);
 });
 
+test('segundo voo no chão sem novo horário: não acusa perda, diz que não dá para saber', () => {
+  const a = (chega, extra = {}) => ({ ...voo('A', 'GRU', 'DXB', 1, 15, 'em_voo', { chegada_estimada: t(chega) }), ...extra });
+  const b = { ...voo('B', 'DXB', 'NRT', 18, 28, 'no_portao'), sem_novo_horario: { saida_minima: t(18.5), pouso_minimo: t(28.3), chegada_minima: t(28.5) } };
+  assert.equal(conexao(a(18.6), b).risco, 'indefinida');      // chega depois da hora antiga, mas o próximo ainda não saiu
+  assert.equal(conexao(a(18), b).risco, 'indefinida');        // pelo menos 30 min: pode ser mais
+  assert.equal(conexao(a(17.5), b).risco, 'ok');              // pelo menos 1 h, com certeza
+  assert.equal(conexao(a(15, { estado: 'no_portao', sem_novo_horario: { pouso_minimo: t(16.8), chegada_minima: t(17) } }), b).risco, 'indefinida');   // os dois sem horário
+  assert.equal(conexao(a(18.6, { estado: 'no_portao_destino' }), b).risco, 'ok');   // já chegou e o próximo não saiu
+  assert.equal(conexao(a(18.6), { ...b, estado: 'em_voo', horarios: { ...b.horarios, saida_real: t(18.7) } }).risco, 'ok');   // já partiu: nada a acusar
+  assert.equal(conexao(a(18.6), { ...b, estado: 'cancelado' }).risco, 'perdida');
+});
+
 test('momento da viagem', () => {
   const a = voo('A', 'GRU', 'DXB', 1, 15), b = voo('B', 'DXB', 'NRT', 18, 28);
   assert.equal(momentoDaViagem([a, b]).fase, 'antes');

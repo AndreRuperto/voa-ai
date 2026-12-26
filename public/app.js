@@ -201,6 +201,8 @@ function conexaoHtml(a, b) {
   else if (trocou) txt = `Trocou de avião em ${onde}`;
   else if (c.risco === 'perdida') { cls = 'critico'; ic = 'i-alerta'; txt = `Pode perder a conexão em ${onde}: ` + (c.minima ? `o voo está sem novo horário e chega só depois das ${hora(a.sem_novo_horario.chegada_minima, fusoDe(a))}` : `chega ${duracao(dur)} depois da saída do próximo voo`); }
   else if (c.risco === 'apertada') { cls = 'atencao'; ic = 'i-alerta'; txt = `Conexão apertada em ${onde}: ${max}${duracao(dur)} para trocar de avião`; }
+  else if (c.risco === 'indefinida') { cls = 'atencao'; ic = 'i-alerta'; txt = `Conexão em ${onde}: o próximo voo atrasou e está sem novo horário. Ainda não dá para saber quanto tempo sobra`; }
+  else if (b.sem_novo_horario) txt = `Conexão em ${onde}: o próximo voo ainda não saiu e está sem novo horário`;
   else txt = `Conexão em ${onde}: ${max}${duracao(dur)} de escala`;
   return `<li class="conexao conexao--${cls}">${icone(ic)}<span>${esc(txt)}</span></li>`;
 }
@@ -209,7 +211,7 @@ function fraseDaViagem(pernas) {
   const voos = pernas.map(p => p.voo), m = momentoDaViagem(voos), n = voos.length, v = m.perna;
   if (m.fase === 'antes') return `${n} trechos, sai ${diaRelativo(saidaDe(voos[0]), fusoDe(voos[0]))} às ${hora(saidaDe(voos[0]), fusoDe(voos[0]))}`;   // mesmo fuso da placa do trecho
   if (m.fase === 'voando') return `Trecho ${m.indice + 1} de ${n} em voo, chega a ${cidade(v.destino)} ${asQuandoPousa(v)}`;
-  if (m.fase === 'conexao') return `Em ${cidade(v.origem)}, trocando de avião. Próximo voo sai às ${hora(saidaDe(v), fusoDe(v))}`;
+  if (m.fase === 'conexao') return `Em ${cidade(v.origem)}, trocando de avião. ${v.sem_novo_horario && !h(v).saida_real ? 'Próximo voo atrasado, sem novo horário' : `Próximo voo sai às ${hora(saidaDe(v), fusoDe(v))}`}`;
   if (m.fase === 'chegou') return `Chegou a ${cidade(v.destino)}`;
   return `Trecho ${m.indice + 1} ${v.estado === 'cancelado' ? 'cancelado' : 'desviado'}`;
 }
