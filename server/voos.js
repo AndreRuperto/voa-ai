@@ -94,7 +94,7 @@ export function taxiando(d) {
  * ninguém sabe se o avião decolou ou pousou. Devolve o mais cedo que dá para pousar, ou null se não é o caso.
  * @param {object} d voo normalizado
  * @param {Date} ref instante do último dado
- * @returns {{atraso: number, pouso_minimo: string, chegada_minima: string}|null}
+ * @returns {{atraso: number, saida_minima: string|null, pouso_minimo: string, chegada_minima: string}|null} saida_minima é null depois que sai do portão
  */
 export function semNovoHorario(d, ref) {
   if (d.cancelled || d.diverted || d.actual_on || d.actual_in) return null;
@@ -104,9 +104,10 @@ export function semNovoHorario(d, ref) {
   const venceu = d.actual_off ? pouso : ms(d.estimated_off || d.scheduled_off || d.estimated_out || d.scheduled_out);
   if (!ok(pouso) || !ok(venceu) || !ok(t) || t < venceu + TOLERANCIA_MIN * MIN) return null;
   const minimo = t + Math.max(0, pouso - venceu);
-  const previsto = ms(d.scheduled_on || d.scheduled_in);
+  const previsto = ms(d.scheduled_on || d.scheduled_in), portaoSaida = ms(d.estimated_out || d.scheduled_out);
   return {
     atraso: Math.max(0, Math.round((minimo - (ok(previsto) ? previsto : pouso)) / MIN)),
+    saida_minima: d.actual_out || d.actual_off ? null : new Date(Math.max(t, ok(portaoSaida) ? portaoSaida : t)).toISOString(),
     pouso_minimo: new Date(minimo).toISOString(),
     chegada_minima: new Date(minimo + Math.max(0, ok(portao) ? portao - pouso : 0)).toISOString(),
   };
@@ -181,7 +182,7 @@ export function mapearVoo(d, { agora = new Date(), atualizado_em } = {}) {
     estado,
     taxiando: taxiando(d),
     atraso_min: Math.max(atrasoMin(d), sem?.atraso ?? 0),
-    sem_novo_horario: sem && { pouso_minimo: sem.pouso_minimo, chegada_minima: sem.chegada_minima },
+    sem_novo_horario: sem && { saida_minima: sem.saida_minima, pouso_minimo: sem.pouso_minimo, chegada_minima: sem.chegada_minima },
     progresso: calcularProgresso(d, estado, agora),
     atualizado_em: atualizado_em || agora.toISOString(),
   };

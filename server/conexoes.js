@@ -5,6 +5,7 @@
 //   ok → apertada (< 45 min de portão a portão) → perdida (chega depois da saída do próximo).
 // Cada nível avisa uma vez por par de trechos; se depois voltar ao planejado, avisa que normalizou.
 // Atrasado sem novo horário, conta o mais cedo que o voo pode chegar, e o texto diz "só depois das".
+// Se o próximo voo também está no chão sem novo horário, não dá para saber: nenhum aviso até ele ter hora.
 // Cancelado e desviado já têm aviso próprio do voo, então ficam de fora.
 import { agruparViagens, conexao } from '../public/viagens.js';
 import { lerVoo, vooDaLinha } from './voos.js';
@@ -98,6 +99,7 @@ export async function verificarConexoes(ctx) {
         const partiu = !!b.horarios?.saida_real || ['em_voo', 'pousou', 'no_portao_destino'].includes(b.estado);
         if (partiu) continue;
         const atual = conexao(a, b), plano = conexao(planejado(a), planejado(b));
+        if (atual.risco === 'indefinida') continue;   // o próximo voo também está sem hora: espera a companhia dizer
         const chave = `${pa.id}|${pb.id}`;
         const antes = db.prepare('SELECT risco FROM AVISO_CONEXAO WHERE chave = ?').get(chave)?.risco ?? null;
         const base = Math.max(NIVEL[plano.risco], NIVEL[antes ?? 'ok']);

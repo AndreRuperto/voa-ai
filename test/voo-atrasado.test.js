@@ -38,7 +38,7 @@ test('G3 1010 às 10:31, com dados das 10:22: taxiando, atrasado e sem novo hor�
   const v = mapear({}, '2026-12-26T13:31:00Z', '2026-12-26T13:22:00Z');
   assert.equal(v.taxiando, true);
   assert.equal(v.atraso_min, 52, 'conta até o último dado (10:22), não até agora: depois disso ninguém sabe se decolou');
-  assert.deepEqual(v.sem_novo_horario, { pouso_minimo: '2026-12-26T14:02:00.000Z', chegada_minima: '2026-12-26T14:12:00.000Z' });
+  assert.deepEqual(v.sem_novo_horario, { saida_minima: null, pouso_minimo: '2026-12-26T14:02:00.000Z', chegada_minima: '2026-12-26T14:12:00.000Z' });
 });
 
 test('no horário, com estimativa nova, no portão, decolado ou cancelado', () => {
