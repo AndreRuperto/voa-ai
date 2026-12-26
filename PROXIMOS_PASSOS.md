@@ -18,8 +18,7 @@ Teste real com o G3 1010 (CGH → SDU), que ficou mais de 1 h taxiando sem o app
 - [x] Push num voo real: a notificação chegou no celular do André com o G3 1010 (26/12)
 - [ ] Conferir num voo real o push de atraso sem horário
 - [x] Conexões (`public/viagens.js`): um voo sem novo horário acusa conexão em risco, na tela e no push (PR 9).
-  Se o segundo voo também está sem horário, diz que não dá para saber e não manda push (branch
-  `fix/conexao-segundo-voo-sem-horario`). Falta ver num voo real.
+  Se o segundo voo também está sem horário, diz que não dá para saber e não manda push (PR 10). Falta ver num voo real.
 - [x] Prancha: placa "Taxiando" e trajeto com o avião (mesma prancha)
 - [x] "Taxiando" num voo real: LA 3122, saída do portão às 11:33 (26/12)
 
@@ -105,7 +104,8 @@ Os dados simulados saíram. O app agora tem servidor e telas de verdade, seguind
 - Correção: a simulação agora usa **sempre** `dados/simulado.sqlite`. Antes, o `DB_CAMINHO` do `.env` fazia ela gravar no banco de desenvolvimento. As linhas simuladas foram apagadas de lá; há uma cópia de antes da limpeza no scratchpad da sessão.
 - **Aviso de conexão em risco** (`server/conexoes.js`, no agendador a cada minuto): push quando a troca de avião fica pior que a planejada. Primeiro "Conexão apertada em Dubai", depois "Ana pode perder a conexão em Dubai", e "Conexão em Dubai em dia" se o atraso for recuperado. Cada nível avisa uma vez (tabela `AVISO_CONEXAO`, migração 3). Vai para os aparelhos de quem acompanha o 2º trecho.
 - Na simulação, a EK262 sai 35 min atrasada nos ciclos ímpares (sobram 15 min em Dubai). Conferido: o agendador gravou o aviso "apertada". O push real não foi testado num aparelho.
-- [ ] Prancha de design: cartão de viagem, linha de conexão (escala, apertada, pode perder) e o ícone `i-conexao`
+- [x] Prancha de design: cartão de viagem, linha de conexão (apertada, pode perder, sem novo horário) e o ícone `i-conexao`, em
+  [Voa Aí · topo e câmera](https://claude.ai/artifact/KUGkLFBG7Sv7QCihqx5SL2), parte "No ar desde 26/12/2026"
 
 ## 15/11: voos simulados (sem a chave)
 
