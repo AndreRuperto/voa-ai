@@ -1,11 +1,12 @@
 # Próximos passos
 
-## 26/12 — Globo em tela cheia no celular e instalação (branch `feat/instalar-e-globo-tela-cheia`)
+## 26/12 — Globo em tela cheia no celular e instalação (PR 7, no ar desde 11:17)
 - Feito: o painel do voo desce até uma ponta (`public/painel-celular.js`) e o globo ocupa a tela; botão "Instalar no
   celular" no início e em Meus voos (`public/instalar.js`), com o passo a passo quando o navegador não oferece o pedido.
 - Testes: `e2e/globo-tela-cheia.spec.js`.
 - [ ] Conferir no Samsung Internet: arrastar o painel e instalar
-- [ ] Prancha: puxador, painel recolhido e botão de instalar
+- [x] Prancha: puxador, painel recolhido e botão de instalar, em [Voa Aí · topo e câmera](https://claude.ai/artifact/KUGkLFBG7Sv7QCihqx5SL2), parte "No ar
+  desde 26/12/2026". A antiga "Voa Aí · Design" não abre mais nesta conta.
 
 ## 26/12 — Voo atrasado e avisos (PR 6, no ar desde 10:54)
 Teste real com o G3 1010 (CGH → SDU), que ficou mais de 1 h taxiando sem o app avisar o atraso.
@@ -17,7 +18,8 @@ Teste real com o G3 1010 (CGH → SDU), que ficou mais de 1 h taxiando sem o app
 - [x] Push num voo real: a notificação chegou no celular do André com o G3 1010 (26/12)
 - [ ] Conferir num voo real o push de atraso sem horário
 - [ ] Conexões (`public/viagens.js`) ainda usam a chegada estimada: um voo sem novo horário não acusa conexão em risco
-- [ ] Prancha: placa "Taxiando" e trajeto com o avião
+- [x] Prancha: placa "Taxiando" e trajeto com o avião (mesma prancha)
+- [x] "Taxiando" num voo real: LA 3122, saída do portão às 11:33 (26/12)
 
 ## 01/12 — ADRs em `docs/adr/` (branch `docs/adrs`)
 - As 9 decisões de `docs/07-decisoes.md` viraram um arquivo cada em [docs/adr/](docs/adr/README.md), no formato do
