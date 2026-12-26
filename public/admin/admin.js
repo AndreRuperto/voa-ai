@@ -278,10 +278,11 @@ function placaEstado(v) {
   const cod = esc(v.ident_iata || v.ident || '?');
   const atr = Math.max(Number(v.atraso_min) || 0, 0);
   const [cls, txt, extra] = {
-    previsto: ['dir', 'Previsto'], no_portao: ['dir', 'No portão'], em_voo: ['dir', 'Em voo', atr >= 15 ? ['ate', `+${atr}`] : null],
+    previsto: ['dir', 'Previsto'], no_portao: ['dir', 'No portão', atr >= 15 ? ['ate', `+${atr}`] : null],
+    taxiando: ['dir', 'Taxiando', atr >= 15 ? ['ate', `+${atr}`] : null], em_voo: ['dir', 'Em voo', atr >= 15 ? ['ate', `+${atr}`] : null],
     atrasado: ['dir', 'Atrasado', atr ? ['ate', `+${atr}`] : null], pousou: ['ok', 'Pousou'], no_portao_destino: ['ok', 'Chegou'],
     cancelado: ['crit', 'Cancelado'], desviado: ['ate', 'Desviado'],
-  }[v.estado] || ['dir', esc(v.estado || '–')];
+  }[v.taxiando ? 'taxiando' : v.estado] || ['dir', esc(v.estado || '–')];
   return `<span class="placa"><span class="loc">${cod}</span><span class="${cls}">${txt}</span>${extra ? `<span class="${extra[0]}">${extra[1]}</span>` : ''}</span>`;
 }
 let voos = [], contagemVoos = {}, faseVoo = '';

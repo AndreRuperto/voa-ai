@@ -79,6 +79,38 @@ export function atrasoMin(d) {
   return ok(dif) ? Math.max(0, Math.round(dif / MIN)) : 0;
 }
 
+/** Tolerância (min) depois do horário estimado antes de dizer que ele venceu. */
+export const TOLERANCIA_MIN = 15;
+
+/** Fora do portão, sem decolar. */
+export function taxiando(d) {
+  return Boolean(d.actual_out && !d.actual_off && !d.actual_on && !d.actual_in && !d.cancelled && !d.diverted);
+}
+
+/**
+ * O horário estimado já passou e a companhia não mandou outro: a FlightAware segue repetindo o previsto, e a diferença
+ * estimada − prevista dá zero. Aqui a comparação é com o relógio, no instante do último dado (`ref`): depois dele
+ * ninguém sabe se o avião decolou ou pousou. Devolve o mais cedo que dá para pousar, ou null se não é o caso.
+ * @param {object} d voo normalizado
+ * @param {Date} ref instante do último dado
+ * @returns {{atraso: number, pouso_minimo: string, chegada_minima: string}|null}
+ */
+export function semNovoHorario(d, ref) {
+  if (d.cancelled || d.diverted || d.actual_on || d.actual_in) return null;
+  const t = ref.getTime();
+  const pouso = ms(d.estimated_on || d.scheduled_on || d.estimated_in || d.scheduled_in);
+  const portao = ms(d.estimated_in || d.scheduled_in);
+  const venceu = d.actual_off ? pouso : ms(d.estimated_off || d.scheduled_off || d.estimated_out || d.scheduled_out);
+  if (!ok(pouso) || !ok(venceu) || !ok(t) || t < venceu + TOLERANCIA_MIN * MIN) return null;
+  const minimo = t + Math.max(0, pouso - venceu);
+  const previsto = ms(d.scheduled_on || d.scheduled_in);
+  return {
+    atraso: Math.max(0, Math.round((minimo - (ok(previsto) ? previsto : pouso)) / MIN)),
+    pouso_minimo: new Date(minimo).toISOString(),
+    chegada_minima: new Date(minimo + Math.max(0, ok(portao) ? portao - pouso : 0)).toISOString(),
+  };
+}
+
 /** Atraso da saída (estimada − prevista) em minutos, podendo ser negativo. */
 function atrasoSaidaMin(d) {
   const prev = d.scheduled_out || d.scheduled_off;
@@ -123,6 +155,8 @@ function calcularProgresso(d, estado, agora) {
 export function mapearVoo(d, { agora = new Date(), atualizado_em } = {}) {
   const estado = calcularEstado(d, agora);
   const cia = d.operator_icao || d.operator;
+  const doDado = atualizado_em ? new Date(Math.min(agora.getTime(), ms(atualizado_em))) : agora;
+  const sem = semNovoHorario(d, doDado);
   return {
     fa_flight_id: d.fa_flight_id,
     ident: d.ident_icao || d.ident,
@@ -144,7 +178,9 @@ export function mapearVoo(d, { agora = new Date(), atualizado_em } = {}) {
       chegada_real: d.actual_in || null,
     },
     estado,
-    atraso_min: atrasoMin(d),
+    taxiando: taxiando(d),
+    atraso_min: Math.max(atrasoMin(d), sem?.atraso ?? 0),
+    sem_novo_horario: sem && { pouso_minimo: sem.pouso_minimo, chegada_minima: sem.chegada_minima },
     progresso: calcularProgresso(d, estado, agora),
     atualizado_em: atualizado_em || agora.toISOString(),
   };

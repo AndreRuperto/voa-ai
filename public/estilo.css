@@ -63,7 +63,7 @@ a { color: inherit; }
 /* ============================================================ TOPO */
 .topo { position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between;
   padding: 0 var(--e-4); min-height: 64px; pointer-events: none;
-  background: linear-gradient(var(--c-fundo) 0%, rgba(11, 20, 38, .7) 60%, transparent); }
+  background: var(--c-fundo); }
 .topo > * { pointer-events: auto; }
 .marca { font: 800 1.5rem/1 var(--f-marca); letter-spacing: -.02em; text-decoration: none; display: inline-flex; align-items: center;
   min-height: 44px; gap: 10px; border-radius: var(--r-campo); padding-right: 4px; }
@@ -254,9 +254,12 @@ a { color: inherit; }
 .trajeto__barra::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px;
   background: repeating-linear-gradient(90deg, rgba(242, 245, 250, .7) 0 3px, transparent 3px 9px); }
 .trajeto__barra i { position: absolute; left: 0; top: 6px; height: 4px; border-radius: 2px; width: calc(var(--t) * 100%); background: var(--c-ceu); }
-.trajeto__barra::after { content: ""; position: absolute; right: -4px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-pista); box-shadow: 0 0 0 4px var(--c-halo); }
+.trajeto__barra::after { content: ""; position: absolute; right: -4px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--c-fundo); border: 2px solid var(--c-pista); }
+/* o avião marca onde o voo está; o destino é só o anel, para não parecer que já chegou */
+.trajeto__barra svg { position: absolute; left: clamp(0px, calc(var(--t) * 100% - 10px), calc(100% - 24px)); top: -2px; width: 20px; height: 20px; fill: var(--c-ceu);
+  background: var(--c-fundo); border-radius: 50%; transform: rotate(90deg); }
 .trajeto__barra[data-cancelado]::before { background: repeating-linear-gradient(90deg, var(--c-cancelado) 0 3px, transparent 3px 9px); }
-.trajeto__barra[data-cancelado]::after { background: var(--c-cancelado); box-shadow: none; }
+.trajeto__barra[data-cancelado]::after { border-color: var(--c-cancelado); }
 .trajeto__resto { color: var(--c-tinta-suave); font-size: var(--fs-pp); margin-top: calc(var(--e-3) * -1); }
 
 .linha-tempo { list-style: none; padding: 0; display: flex; flex-direction: column; }
@@ -338,7 +341,7 @@ body[data-camera] .painel-globo, body[data-hud] .painel-globo { display: flex; }
   body[data-globo-celular] .palco { bottom: auto; height: var(--faixa-globo); }
   body[data-globo-celular] .painel { margin-top: calc(var(--faixa-globo) - 64px - var(--e-5)); background: var(--c-fundo);
     border-radius: var(--r-painel) var(--r-painel) 0 0; padding-top: var(--e-5); min-height: 60vh; }
-  body[data-globo-celular] .topo { background: linear-gradient(rgba(5, 9, 15, .85), transparent); }
+  body[data-globo-celular]:not([data-rolado]) .topo { background: linear-gradient(rgba(5, 9, 15, .85), transparent); }
   /* no celular, a câmera fica na borda de baixo do globo, perto do polegar; os números do voo vão no painel */
   body:not([data-globo-celular]) .painel-globo { display: none; }
   body[data-globo-celular] .painel-globo { position: absolute; left: 50%; transform: translateX(-50%);
@@ -454,6 +457,11 @@ dialog.folha::backdrop { background: rgba(5, 9, 15, .6); }
 @media (max-width: 479.98px) {
   .link-conta__texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .link-topo { padding: 0 var(--e-2); }
+  /* com o atraso ao lado, a placa tem três partes: menores, para o "+125 min" não sair cortado */
+  .placa:not(.placa--mini):has(.placa__atencao) > * { padding-inline: 10px; }
+  .placa:not(.placa--mini):has(.placa__atencao) .placa__local { font-size: var(--fs-m); }
+  .placa:not(.placa--mini):has(.placa__atencao) .placa__estado { font-size: var(--fs-g); }
+  .placa:not(.placa--mini):has(.placa__atencao) .placa__detalhe { font-size: var(--fs-p); }
 }
 
 /* Logo da prancha (Identidade): o arco tracejado em céu passa sobre a palavra e pousa no ponto âmbar, que é o acento do "í". */

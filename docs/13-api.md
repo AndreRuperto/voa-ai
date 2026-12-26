@@ -53,14 +53,18 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
     "chegada_prevista": "…Z", "chegada_estimada": "…Z", "chegada_real": null
   },
   "estado": "previsto | no_portao | em_voo | pousou | no_portao_destino | atrasado | cancelado | desviado",
+  "taxiando": false,
   "atraso_min": 0,
+  "sem_novo_horario": null,
   "progresso": 0.62,
   "atualizado_em": "…Z"
 }
 ```
 
 - `estado` é calculado no servidor a partir dos horários reais e de `cancelled`/`diverted`. `atrasado` vale enquanto não decolou e `saida_estimada - saida_prevista >= 15 min`.
-- `atraso_min` é a diferença da chegada (estimada − prevista), arredondada, nunca negativa.
+- `taxiando` é verdadeiro com saída do portão registrada e sem decolagem. O `estado` continua `no_portao` ou `atrasado`.
+- `atraso_min` é a diferença da chegada (estimada − prevista), arredondada, nunca negativa. Com `sem_novo_horario`, conta até o último dado.
+- `sem_novo_horario` é `{ pouso_minimo, chegada_minima }` quando a decolagem (ou o pouso, já no ar) estimada venceu há 15 min ou mais e a companhia não mandou outra. São o mais cedo que dá para pousar e chegar ao portão, contando de `atualizado_em`. Nos outros casos, `null`.
 - `progresso` (0 a 1) só existe em `em_voo`; nos outros estados vale 0 (antes) ou 1 (depois).
 - `origem`/`destino` sem coordenadas conhecidas vêm com `lat`/`lon` `null`; o front então não desenha a rota no globo.
 

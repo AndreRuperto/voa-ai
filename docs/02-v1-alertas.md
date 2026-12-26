@@ -48,7 +48,7 @@ sequenceDiagram
 |---|---|---|
 | `out` | Saiu do portão | 🚪 O voo da **Mãe** saiu do portão em Lisboa |
 | `off` / `departure` | Decolou | 🛫 O voo da **Mãe** decolou de Lisboa. Chegada prevista às **18:40** |
-| `minutes_out` (via `eta`) | X minutos antes da chegada | ⏳ O voo da **Mãe** pousa em cerca de **40 min** em Guarulhos. Hora de sair! |
+| `minutes_out` (via `eta`) | 40 min antes do pouso (sem alertas no plano, sai do agendador; em voo curto, vai junto do "decolou") | ⏳ O voo da **Mãe** pousa em cerca de **40 min** em Guarulhos. Hora de sair! |
 | `on` / `arrival` | Pousou | 🛬 O voo da **Mãe** pousou em Guarulhos às **18:52** |
 | `in` | Chegou ao portão | ✅ A **Mãe** chegou ao portão. Desembarque em breve |
 | `cancelled` | Cancelado | ❌ O voo da **Mãe** foi **cancelado** pela companhia |
