@@ -23,6 +23,7 @@ consulta o voo conforme a fase (`intervaloDeConsulta`):
 |---|---|
 | Mais de 20 min antes da saída | só nos marcos de 3 h, 1 h e 15 min |
 | Da saída −20 min até +1 h, sem decolar | 10 min |
+| Taxiando, até 4 h depois da decolagem estimada (desligado no modo econômico) | 10 min |
 | Atraso longo sem decolar (até 12 h) | 30 min |
 | Voando, até 40 min antes do pouso | 45 min |
 | Perto do pouso (até 2 h depois do previsto) | 10 min |
@@ -33,6 +34,14 @@ Qualquer atualização do voo conta, inclusive a de quem abre a página dele, en
 seguidas. Os avisos olham o **estado**, não a diferença entre duas consultas. Decolou, pousou, chegou ao portão,
 cancelado e desviado saem uma vez cada (com a mesma chave da rede de segurança), e só para eventos depois da primeira
 inscrição.
+
+**Ajustes de 26/12/2026**, depois do teste com o G3 1010 (mais de 1 h taxiando, com a estimativa parada no horário previsto):
+
+- taxiando, a consulta segue a cada 10 min;
+- estimativa vencida há 15 min conta como atraso (`semNovoHorario`, em `server/voos.js`), medida no instante do último dado.
+  O aviso só se repete quando o atraso cresce 30 min;
+- "está chegando" sai do agendador 40 min antes do pouso. Se, ao avisar a decolagem, faltam até 60 min para o pouso, o
+  "decolou" já diz em quanto tempo pousa e o "chegando" não sai.
 
 ## Alternativas consideradas
 

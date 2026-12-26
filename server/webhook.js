@@ -4,7 +4,7 @@ import { registrarChamada } from './aeroapi.js';
 import { apagarAlertaDoVoo } from './alertas.js';
 import { EVENTO_NORMALIZADO } from './mensagens.js';
 import { notificarVoo } from './push.js';
-import { lerVoo, salvarVoo, vooDaLinha, atrasoMin } from './voos.js';
+import { lerVoo, salvarVoo, vooDaLinha } from './voos.js';
 
 /** Horário real que identifica cada evento na deduplicação (R7). */
 const CAMPO_TEMPO = { out: 'actual_out', off: 'actual_off', on: 'actual_on', in: 'actual_in' };
@@ -12,6 +12,8 @@ const CAMPO_TEMPO = { out: 'actual_out', off: 'actual_off', on: 'actual_on', in:
 /** Diferença mínima (min) entre dois avisos de atraso, para não avisar a cada minuto de oscilação. */
 export const PASSO_ATRASO_MIN = 5;
 export const ATRASO_MINIMO = 15;
+/** Sem horário novo da companhia, o atraso cresce a cada consulta: só avisa de novo de meia em meia hora. */
+export const PASSO_SEM_HORARIO_MIN = 30;
 
 /** Compara o segredo da URL em tempo constante. */
 export function segredoValido(recebido) {
@@ -23,6 +25,7 @@ export function segredoValido(recebido) {
 
 /**
  * Detecção de atraso (doc 02): chegada estimada − prevista ≥ 15 min e mudou desde o último aviso.
+ * Conta também o voo cujo horário venceu sem a companhia mandar outro (`semNovoHorario`, em voos.js).
  * @returns {Promise<boolean>} se avisou
  */
 export async function verificarAtraso(ctx, faFlightId) {
@@ -30,12 +33,13 @@ export async function verificarAtraso(ctx, faFlightId) {
   if (!l) return false;
   const d = l.dados;
   if (d.cancelled || d.diverted || d.actual_on || d.actual_in) return false;
-  const atraso = atrasoMin(d);
+  const voo = vooDaLinha(l, ctx.agora());
+  const atraso = voo.atraso_min;
   if (atraso < ATRASO_MINIMO) return false;
   const ultimo = l.ultimo_atraso_avisado;
-  if (ultimo != null && Math.abs(atraso - ultimo) < PASSO_ATRASO_MIN) return false;
+  if (ultimo != null && Math.abs(atraso - ultimo) < (voo.sem_novo_horario ? PASSO_SEM_HORARIO_MIN : PASSO_ATRASO_MIN)) return false;
   ctx.db.prepare('UPDATE VOO SET ultimo_atraso_avisado = ? WHERE fa_flight_id = ?').run(atraso, faFlightId);
-  await notificarVoo(ctx, 'atraso', vooDaLinha(l, ctx.agora()));
+  await notificarVoo(ctx, 'atraso', voo);
   return true;
 }
 
@@ -54,6 +58,12 @@ export async function avisarUmaVez(ctx, { chave, evento, faFlightId, eventoId = 
     .run(faFlightId, l.alert_id, evento, chave, '{"origem":"agendador"}', ctx.agora().toISOString());
   await notificarVoo(ctx, evento, vooDaLinha(l, ctx.agora()), { desvio });
   return true;
+}
+
+/** Marca um evento como já avisado, sem mandar nada (outro aviso já disse a mesma coisa). */
+export function marcarAvisado(ctx, { chave, evento, faFlightId }) {
+  ctx.db.prepare('INSERT INTO EVENTO (fa_flight_id, alert_id, event_code, chave, payload_json, recebido_em, notificado) VALUES (?, NULL, ?, ?, ?, ?, 1)')
+    .run(faFlightId, evento, chave, '{"origem":"agendador"}', ctx.agora().toISOString());
 }
 
 /** Chave de deduplicação de um evento. */

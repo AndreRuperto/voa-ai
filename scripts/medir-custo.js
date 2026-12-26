@@ -24,6 +24,7 @@ const CENARIOS = [
   { nome: 'voo de 2 h no horário', inscricao: -240, duracao: 120, atraso: 0, taxi: 15, portao: 10 },
   { nome: 'voo de 12 h no horário', inscricao: -240, duracao: 720, atraso: 0, taxi: 15, portao: 10 },
   { nome: 'voo de 2 h com 3 h de atraso', inscricao: -240, duracao: 120, atraso: 180, taxi: 15, portao: 10 },
+  { nome: 'voo de 40 min com 2 h de taxi sem novo horário', inscricao: -240, duracao: 40, atraso: 0, taxi: 10, taxiReal: 120, portao: 10 },
   { nome: 'voo de 2 h, inscrição com o avião no ar', inscricao: 60, duracao: 120, atraso: 0, taxi: 15, portao: 10 },
   { nome: 'voo de 2 h no horário, modo econômico', inscricao: -240, duracao: 120, atraso: 0, taxi: 15, portao: 10, modoEconomico: true },
   { nome: 'voo de 2 h cancelado 2 h antes', inscricao: -240, duracao: 120, atraso: 0, taxi: 15, portao: 10, cancelaEm: -120 },
@@ -42,6 +43,14 @@ function estadoReal(c, base, t) {
     estimated_out: iso(saida), estimated_off: iso(decolou), estimated_on: iso(pousou), estimated_in: iso(portao),
   };
   if (c.cancelaEm != null && t >= base + c.cancelaEm * MIN) return { ...d, cancelled: true };
+  if (c.taxiReal) {                       // saiu do portão, mas a estimativa não muda até decolar (G3 1010, 26/12/2026)
+    const off = saida + c.taxiReal * MIN, on = off + c.duracao * MIN;
+    if (t >= saida) d.actual_out = iso(saida);
+    if (t >= off) Object.assign(d, { actual_off: iso(off), estimated_on: iso(on), estimated_in: iso(on + c.portao * MIN) });
+    if (t >= on) d.actual_on = iso(on);
+    if (t >= on + c.portao * MIN) d.actual_in = iso(on + c.portao * MIN);
+    return d;
+  }
   if (t >= decolou) d.actual_off = iso(decolou);
   if (t >= pousou) d.actual_on = iso(pousou);
   if (t >= portao) d.actual_in = iso(portao);

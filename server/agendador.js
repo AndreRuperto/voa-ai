@@ -2,16 +2,21 @@
 // 30 min depois da chegada estimada, apagar alertas 24 h depois da chegada (R2) e limpar dados 7 dias
 // depois do pouso. Ver docs/02-v1-alertas.md e docs/04-integracao-aeroapi.md.
 // Sem alertas no plano (Personal, ADR-009), o agendador também consulta os voos nos momentos que importam
-// e avisa decolagem, pouso, chegada ao portão, cancelamento e desvio.
+// e avisa decolagem, "está chegando", pouso, chegada ao portão, cancelamento e desvio.
 import { apagarAlertaDoVoo } from './alertas.js';
 import { lerConfig } from './limites.js';
 import { lerVoo, salvarVoo, chegada, vooDaLinha } from './voos.js';
-import { verificarAtraso, avisarUmaVez, chaveEvento } from './webhook.js';
+import { verificarAtraso, avisarUmaVez, marcarAvisado, chaveEvento } from './webhook.js';
+import { decolagemJaAvisaChegada, minutosAtePousar } from './mensagens.js';
 import { verificarGasto } from './avisosgasto.js';
 import { verificarConexoes } from './conexoes.js';
 
 const MIN = 60_000;
 const MARCOS_ANTES = [{ nome: '3h', min: 180 }, { nome: '1h', min: 60 }, { nome: '15m', min: 15 }];
+/** "Está chegando, hora de sair": o mesmo prazo do alerta `eta` do plano com alertas (alertas.js). */
+export const CHEGANDO_MIN = 40;
+/** Taxiando, pode decolar a qualquer minuto: consulta a cada 10 min por até 4 h depois da decolagem estimada. */
+const TAXI_MAX_MIN = 4 * 60;
 const ms = (iso) => (iso ? Date.parse(iso) : NaN);
 
 /** Consulta o voo na AeroAPI e grava. */
@@ -42,12 +47,21 @@ export function intervaloDeConsulta(d, t, { modoEconomico = false } = {}) {
   }
   const saida = primeiro(d.estimated_off, d.estimated_out, d.scheduled_off, d.scheduled_out);
   if (!Number.isFinite(saida) || t < saida - 20 * MIN) return null;
-  if (t <= saida + 60 * MIN) return 10;
+  if (t <= saida + (d.actual_out && !modoEconomico ? TAXI_MAX_MIN : 60) * MIN) return 10;
   return t <= saida + 12 * 60 * MIN ? 30 : null;        // atraso longo: de meia em meia hora, por até 12 h
 }
 
 /** Ordem dos eventos do voo: avisa só o mais recente que ainda não foi avisado. */
 const SEQUENCIA = [['in', 'actual_in'], ['on', 'actual_on'], ['off', 'actual_off']];
+
+/** Voo sem alerta, no ar: avisa uma vez, perto do pouso, que está na hora de sair. Não consulta a AeroAPI. */
+async function avisarChegando(ctx, fa) {
+  const l = lerVoo(ctx.db, fa);
+  if (!l.dados.actual_off || l.dados.actual_on || l.dados.diverted) return false;
+  const falta = minutosAtePousar(vooDaLinha(l, ctx.agora()), ctx.agora());
+  if (!(falta > 0 && falta <= CHEGANDO_MIN)) return false;
+  return avisarUmaVez(ctx, { chave: chaveEvento(null, 'minutes_out', l.dados), evento: 'minutes_out', faFlightId: fa });
+}
 
 /**
  * Voo sem alerta: avisa o que já está nos dados e ainda não foi avisado. Olha o estado, não a diferença,
@@ -75,9 +89,13 @@ export async function avisarPendentes(ctx, fa, { modoEconomico = false } = {}) {
     if (Number.isFinite(inicio) && quando < inicio) break;   // aconteceu antes de alguém acompanhar
     const avisou = await avisarUmaVez(ctx, { chave: chaveEvento(null, evento, d), evento, faFlightId: fa });
     if (evento !== 'off') return avisou ? evento : null;      // pousou: atraso não importa mais
-    if (avisou) return 'off';
+    if (avisou) {
+      if (decolagemJaAvisaChegada(vooDaLinha(l, ctx.agora()), ctx.agora())) marcarAvisado(ctx, { chave: chaveEvento(null, 'minutes_out', d), evento: 'minutes_out', faFlightId: fa });
+      return 'off';
+    }
     break;
   }
+  if (await avisarChegando(ctx, fa)) return 'minutes_out';
   await verificarAtraso(ctx, fa);
   return null;
 }

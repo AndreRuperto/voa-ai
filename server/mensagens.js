@@ -23,6 +23,19 @@ export function hora(iso, fuso) {
 const codigoDoVoo = (v) => v.ident_iata || v.ident || '';
 const chegadaNaTela = (h) => h.pouso_estimado || h.pouso_previsto || h.chegada_estimada || h.chegada_prevista;
 
+/** Decolou com o pouso a no máximo isto (min): o "decolou" já diz em quanto tempo pousa, e o "chegando" não sai. */
+export const VOO_CURTO_MIN = 60;
+
+/** Minutos até o pouso estimado (ou NaN). */
+export function minutosAtePousar(voo, agora) {
+  return Math.round((Date.parse(chegadaNaTela(voo.horarios || {}) || '') - agora.getTime()) / 60_000);
+}
+/** O aviso de "decolou" já vale como "está chegando"? */
+export function decolagemJaAvisaChegada(voo, agora) {
+  const min = minutosAtePousar(voo, agora);
+  return min > 0 && min <= VOO_CURTO_MIN;
+}
+
 const nomeLugar = (l) => l?.cidade || l?.nome || l?.iata || l?.icao || 'o destino';
 
 /**
@@ -50,7 +63,8 @@ export function montarMensagem(evento, voo, { apelido = null, agora = new Date()
       break;
     case 'off': {
       const chegada = hora(chegadaNaTela(h), fuso);
-      corpo = `🛫 ${doVoo} decolou de ${origem}` + (chegada ? `. Chegada prevista às ${chegada}` : '');
+      corpo = `🛫 ${doVoo} decolou de ${origem}` + (chegada && decolagemJaAvisaChegada(voo, agora)
+        ? ` e pousa em cerca de ${minutosAtePousar(voo, agora)} min, às ${chegada}` : chegada ? `. Chegada prevista às ${chegada}` : '');
       break;
     }
     case 'minutes_out': {
@@ -76,6 +90,11 @@ export function montarMensagem(evento, voo, { apelido = null, agora = new Date()
       break;
     }
     case 'atraso': {
+      if (voo.sem_novo_horario) {
+        const falta = voo.estado === 'em_voo' ? 'pousou' : 'decolou';
+        corpo = `🕒 ${doVoo} está atrasado ${voo.atraso_min} min: ainda não ${falta} e está sem novo horário. Pouso só depois das ${hora(voo.sem_novo_horario.pouso_minimo, fuso)}`;
+        break;
+      }
       const nova = hora(chegadaNaTela(h), fuso);
       corpo = `🕒 ${doVoo} está atrasado ${voo.atraso_min} min` + (nova ? `. Nova chegada: ${nova}` : '');
       break;

@@ -3,6 +3,7 @@
    /v/<fa_flight_id> abre o status desse voo e oferece "Me avisar". */
 import { get, post, put, del, mensagemDe } from '/api.js';
 import { agruparViagens, conexao, momentoDaViagem } from '/viagens.js';
+import { comLimite, esperarPermissao, LIMITE_PUSH_MS } from '/avisos.js';
 import { SeletorPais } from '/seletor-pais.js';
 import { VERSAO_LUGARES } from '/paises.js';
 import { BuscaAeroporto } from '/seletor-aeroporto.js';
@@ -61,6 +62,9 @@ const cidade = a => a?.cidade || a?.nome || a?.iata || '';
 const saidaDe = v => h(v).saida_real || h(v).saida_estimada || h(v).saida_prevista;
 const pousoDe = v => h(v).pouso_real || h(v).pouso_estimado || h(v).pouso_previsto || h(v).chegada_estimada || h(v).chegada_prevista;
 const chegadaDe = v => h(v).chegada_real || h(v).chegada_estimada || h(v).chegada_prevista || pousoDe(v);
+/** Hora do pouso na tela. Se o horário venceu e a companhia não deu outro, o mais cedo que dá: "depois das 11:02". */
+const quandoPousa = (v, antes = 'depois das ') => v?.sem_novo_horario ? antes + hora(v.sem_novo_horario.pouso_minimo, fusoDe(v)) : hora(pousoDe(v), fusoDe(v));
+const asQuandoPousa = v => v?.sem_novo_horario ? quandoPousa(v) : `às ${quandoPousa(v)}`;
 const terminou = v => ['pousou', 'no_portao_destino', 'cancelado', 'desviado'].includes(v?.estado);
 const noSolo = v => ['previsto', 'no_portao', 'atrasado'].includes(v?.estado);
 const temCoordenadas = v => [v?.origem?.lat, v?.origem?.lon, v?.destino?.lat, v?.destino?.lon].every(Number.isFinite);
@@ -85,9 +89,14 @@ const faltaMin = v => Math.max(0, minutosEntre(new Date(), h(v).pouso_estimado |
 function infoEstado(v) {
   const f = fusoDe(v), dest = v.destino?.iata || '', hr = iso => hora(iso, f);
   const atr = Number(v.atraso_min) || 0;
+  const extra = atr >= 15 ? { estado: `+${atr}`, detalhe: 'min' } : null;
+  if (v.taxiando) return { tipo: 'direcao', estado: 'Taxiando', detalhe: `saiu do portão às ${hr(h(v).saida_real)}`, curto: 'taxiando', extra,
+    aria: `taxiando, saiu do portão às ${hr(h(v).saida_real)}${extra ? `, ${duracao(atr)} de atraso` : ''}` };
+  if (v.sem_novo_horario && noSolo(v)) return { tipo: 'direcao', estado: 'Atrasado', detalhe: 'sem novo horário', curto: `+${atr} min`, curtoTipo: 'atencao', extra,
+    aria: `atrasado ${duracao(atr)}, ainda sem novo horário` };
   switch (v.estado) {
     case 'no_portao':
-      return { tipo: 'direcao', estado: 'No portão', detalhe: h(v).saida_real ? 'saiu do portão' : `sai ${hr(saidaDe(v))}`, curto: 'no portão',
+      return { tipo: 'direcao', estado: 'No portão', detalhe: `sai ${hr(saidaDe(v))}`, curto: 'no portão',
         aria: `no portão, sai às ${hr(saidaDe(v))}` };
     case 'atrasado': {
       const n = atrasoSaida(v) || atr;
@@ -96,9 +105,9 @@ function infoEstado(v) {
         aria: `atrasado ${duracao(n)}, nova saída às ${hr(h(v).saida_estimada || saidaDe(v))}, chega às ${hr(pousoDe(v))} em ${nomeCurto(v.destino)}` };
     }
     case 'em_voo':
-      return { tipo: 'direcao', estado: 'Em voo', detalhe: `chega ${hr(pousoDe(v))} em ${dest}`, curto: 'em voo',
-        extra: atr >= 15 ? { estado: `+${atr}`, detalhe: 'min' } : null,
-        aria: `em voo, chega às ${hr(pousoDe(v))} em ${nomeCurto(v.destino)}${atr >= 15 ? `, ${duracao(atr)} de atraso` : ''}` };
+      return { tipo: 'direcao', estado: 'Em voo', detalhe: `chega ${quandoPousa(v)} em ${dest}`, curto: 'em voo',
+        extra,
+        aria: `em voo, chega ${asQuandoPousa(v)} em ${nomeCurto(v.destino)}${atr >= 15 ? `, ${duracao(atr)} de atraso` : ''}` };
     case 'pousou':
       return { tipo: 'pousou', estado: 'Pousou', detalhe: `às ${hr(h(v).pouso_real || pousoDe(v))} em ${dest}`, curto: 'pousou', curtoTipo: 'pousou',
         aria: `pousou às ${hr(h(v).pouso_real || pousoDe(v))} em ${nomeCurto(v.destino)}` };
@@ -128,8 +137,9 @@ function placaMini(cod, texto, tipo = 'direcao', extra = '') {
 }
 function placaMiniVoo(v) {
   const i = infoEstado(v), f = fusoDe(v);
+  if (v.taxiando || (v.sem_novo_horario && noSolo(v))) return placaMini(codigo(v), v.taxiando ? 'Taxiando' : 'Atrasado, sem novo horário', 'direcao', i.extra ? `<span class="placa__atencao num">${esc(i.extra.estado)} min</span>` : '');
   if (v.estado === 'atrasado') return placaMini(codigo(v), `Atrasado, sai ${hora(h(v).saida_estimada || saidaDe(v), f)}`, 'direcao', i.extra ? `<span class="placa__atencao num">+${esc(i.extra.estado.slice(1))} min</span>` : '');
-  if (v.estado === 'em_voo') return placaMini(codigo(v), `Em voo, chega ${hora(pousoDe(v), f)}`, 'direcao', i.extra ? `<span class="placa__atencao num">${esc(i.extra.estado)} min</span>` : '');
+  if (v.estado === 'em_voo') return placaMini(codigo(v), `Em voo, chega ${quandoPousa(v)}`, 'direcao', i.extra ? `<span class="placa__atencao num">${esc(i.extra.estado)} min</span>` : '');
   if (v.estado === 'previsto' || v.estado === 'no_portao') return placaMini(codigo(v), `${i.estado}, sai ${hora(saidaDe(v), f)}`);
   return placaMini(codigo(v), `${i.estado}${i.tipo === 'pousou' ? ' ' + i.detalhe : ''}`, i.tipo);
 }
@@ -188,7 +198,7 @@ function conexaoHtml(a, b) {
 function fraseDaViagem(pernas) {
   const voos = pernas.map(p => p.voo), m = momentoDaViagem(voos), n = voos.length, v = m.perna;
   if (m.fase === 'antes') return `${n} trechos, sai ${diaRelativo(saidaDe(voos[0]), fusoDe(voos[0]))} às ${hora(saidaDe(voos[0]), fusoDe(voos[0]))}`;   // mesmo fuso da placa do trecho
-  if (m.fase === 'voando') return `Trecho ${m.indice + 1} de ${n} em voo, chega a ${cidade(v.destino)} às ${hora(pousoDe(v), fusoDe(v))}`;
+  if (m.fase === 'voando') return `Trecho ${m.indice + 1} de ${n} em voo, chega a ${cidade(v.destino)} ${asQuandoPousa(v)}`;
   if (m.fase === 'conexao') return `Em ${cidade(v.origem)}, trocando de avião. Próximo voo sai às ${hora(saidaDe(v), fusoDe(v))}`;
   if (m.fase === 'chegou') return `Chegou a ${cidade(v.destino)}`;
   return `Trecho ${m.indice + 1} ${v.estado === 'cancelado' ? 'cancelado' : 'desviado'}`;
@@ -340,14 +350,20 @@ function chaveVapid(b64) {
   const p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(s, c => c.charCodeAt(0));
 }
-/** Pede a permissão, assina o push e manda a assinatura para a inscrição. */
-async function ligarAvisos(idInscricao) {
+/** Único lugar que pede a permissão. Chamar direto no toque e passar o resultado para `ligarAvisos`. */
+const pedirPermissao = () => (suportaPush() && estado.config?.vapid_publica
+  ? esperarPermissao({ pedir: () => Notification.requestPermission(), ler: () => Notification.permission }).catch(() => Notification.permission)
+  : Promise.resolve(null));
+/** Espera a permissão, assina o push e manda a assinatura para a inscrição. Nunca fica parado: tudo tem limite de tempo. */
+async function ligarAvisos(idInscricao, permissao) {
   if (!suportaPush()) return iosSemInstalar ? 'ios' : 'sem_suporte';
   if (!estado.config?.vapid_publica) return 'sem_chave';
-  let perm = Notification.permission;
-  if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch { perm = Notification.permission; } }
+  const perm = await permissao;
   if (perm === 'denied') return 'negado';
   if (perm !== 'granted') return 'pendente';
+  return comLimite(assinarPush(idInscricao), LIMITE_PUSH_MS);
+}
+async function assinarPush(idInscricao) {
   const reg = await registrarSW(); if (!reg) return 'sem_suporte';
   const pronto = await navigator.serviceWorker.ready;
   const opcoes = { userVisibleOnly: true, applicationServerKey: chaveVapid(estado.config.vapid_publica) };
@@ -384,13 +400,11 @@ async function meAvisar(voo, apelido, botao, erroEl) {
   if (inscricaoDe(id)) { avisar('Você já acompanha este voo.'); location.hash = `status/${encodeURIComponent(id)}`; return; }
   ocupado(botao, true);
   // Pede a permissão ainda no toque: o navegador só mostra o pedido logo depois de um gesto do usuário.
-  if (suportaPush() && estado.config?.vapid_publica && Notification.permission === 'default') {
-    Notification.requestPermission().catch(() => {});
-  }
+  const permissao = pedirPermissao();
   try {
     const r = await post('/api/inscricoes', { fa_flight_id: id, apelido: apelido || null, push: null });
     if (r?.voo) estado.voos.set(id, r.voo);
-    const resultado = await ligarAvisos(r.id).catch(() => 'falhou');
+    const resultado = await ligarAvisos(r.id, permissao).catch(() => 'falhou');
     await Promise.all([carregarEu(), carregarInscricoes()]);
     avisar(TOAST_AVISO[resultado] || TOAST_AVISO.ok, 5000);
     const destino = `#status/${encodeURIComponent(id)}`;
@@ -592,7 +606,7 @@ function telaConfirmacaoViagem(cods, data) {
 async function seguirViagem(pernas, apelidoTxt, botao, erroEl) {
   esconderErro(erroEl);
   ocupado(botao, true);
-  if (suportaPush() && estado.config?.vapid_publica && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  const permissao = pedirPermissao();
   const criadas = [];
   try {
     for (const v of pernas) {
@@ -602,7 +616,7 @@ async function seguirViagem(pernas, apelidoTxt, botao, erroEl) {
       criadas.push(r.id);
     }
     let resultado = 'ok';
-    for (const id of criadas) resultado = await ligarAvisos(id).catch(() => 'falhou');
+    for (const id of criadas) resultado = await ligarAvisos(id, permissao).catch(() => 'falhou');
     await Promise.all([carregarEu(), carregarInscricoes()]);
     avisar((TOAST_AVISO[resultado] || TOAST_AVISO.ok).replace('Voo salvo', 'Viagem salva'), 5000);
     location.hash = `#status/${encodeURIComponent(pernas[0].fa_flight_id)}`;
@@ -676,12 +690,14 @@ function marcoHora(real, est, prev, f) {
   return hr(est || prev);
 }
 function linhaDoTempo(v) {
-  const f = fusoDe(v), x = h(v);
+  const f = fusoDe(v), x = h(v), sem = v.sem_novo_horario;
+  // horário vencido sem outro no lugar: o mais cedo que dá, com o antigo riscado
+  const semHora = (minimo, antigo) => `<span class="atrasou">depois das ${hora(minimo, f)}</span><small class="riscado"><span class="sr">antes </span>${hora(antigo, f)}</small>`;
   const passos = [
     { feito: !!x.saida_real, nome: x.saida_real ? 'Saiu do portão' : 'Sai do portão', hora: marcoHora(x.saida_real, x.saida_estimada, x.saida_prevista, f) },
     { feito: !!x.decolagem_real, nome: x.decolagem_real ? 'Decolou' : 'Decola', hora: x.decolagem_real ? hora(x.decolagem_real, f) : '' },
-    { feito: !!x.pouso_real, nome: x.pouso_real ? 'Pousou' : 'Pousa', hora: marcoHora(x.pouso_real, x.pouso_estimado, x.pouso_previsto, f), chegada: true },
-    { feito: !!x.chegada_real, nome: x.chegada_real ? 'Chegou ao portão' : 'Chega ao portão', hora: marcoHora(x.chegada_real, x.chegada_estimada, x.chegada_prevista, f) },
+    { feito: !!x.pouso_real, nome: x.pouso_real ? 'Pousou' : 'Pousa', hora: sem ? semHora(sem.pouso_minimo, x.pouso_estimado || x.pouso_previsto || x.chegada_estimada || x.chegada_prevista) : marcoHora(x.pouso_real, x.pouso_estimado, x.pouso_previsto, f), chegada: true },
+    { feito: !!x.chegada_real, nome: x.chegada_real ? 'Chegou ao portão' : 'Chega ao portão', hora: sem && (x.chegada_estimada || x.chegada_prevista) ? semHora(sem.chegada_minima, x.chegada_estimada || x.chegada_prevista) : marcoHora(x.chegada_real, x.chegada_estimada, x.chegada_prevista, f) },
   ];
   if (v.estado === 'em_voo') { passos[0].feito = true; passos[1].feito = true; if (!passos[1].hora) passos[1].nome = 'Decolou'; }
   if (v.estado === 'pousou' || v.estado === 'no_portao_destino') passos.slice(0, 3).forEach(p => p.feito = true);
@@ -692,6 +708,7 @@ function linhaDoTempo(v) {
     em_voo: { nome: 'Em voo', nota: 'Posição estimada pelos horários da companhia' },
     pousou: { nome: 'Indo para o portão', nota: '' },
   }[v.estado];
+  if (sem && agora) { agora.nota = 'Atrasado, sem novo horário da companhia'; agora.classe = 'atrasou'; }
   const itens = passos.map(p => ({ ...p, tipo: p.feito ? 'feito' : 'previsto' }));
   if (agora) {
     const idx = itens.findIndex(p => !p.feito);
@@ -711,8 +728,11 @@ function trajeto(v) {
   else if (v.estado === 'desviado') { aria = `De ${o} a ${d}. O voo foi desviado e não vai pousar em ${d}.`; resto = `Desviado: não vai pousar em ${d}`; }
   else if (v.estado === 'em_voo') {
     const falta = faltaMin(v);
-    aria = `De ${o} a ${d}. Pelo horário, o avião já fez cerca de ${Math.round(t * 100)}% do caminho; faltam ${duracao(falta)}.`;
-    resto = `Faltam ${duracao(falta)} de voo`;
+    aria = `De ${o} a ${d}. Pelo horário, o avião já fez cerca de ${Math.round(t * 100)}% do caminho${v.sem_novo_horario ? ' e já devia ter pousado' : `; faltam ${duracao(falta)}`}.`;
+    resto = v.sem_novo_horario ? 'Já devia ter pousado. Sem novo horário' : `Faltam ${duracao(falta)} de voo`;
+  } else if (v.taxiando) {
+    aria = `De ${o} a ${d}. O avião está taxiando em ${o}, ainda não decolou.`;
+    resto = `Taxiando em ${o}, ainda não decolou`;
   } else if (noSolo(v)) {
     const nova = v.estado === 'atrasado';
     aria = `De ${o} a ${d}. O avião ainda está no solo em ${o}.`;
@@ -720,15 +740,15 @@ function trajeto(v) {
   } else { aria = `De ${o} a ${d}. O avião já pousou em ${d}.`; resto = `Pousou às ${hora(h(v).pouso_real || pousoDe(v), f)}`; }
   return `<div class="trajeto" role="img" aria-label="${esc(aria)}">
     <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(o)}</span></span>
-    <span class="trajeto__barra" style="--t:${t.toFixed(3)}"${v.estado === 'cancelado' ? ' data-cancelado' : ''}><i></i></span>
+    <span class="trajeto__barra" style="--t:${t.toFixed(3)}"${v.estado === 'cancelado' ? ' data-cancelado' : ''}><i></i>${v.estado === 'cancelado' || v.estado === 'desviado' ? '' : icone('i-aviao')}</span>
     <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(d)}</span></span>
   </div>${resto ? `<p class="trajeto__resto num">${esc(resto)}</p>` : ''}`;
 }
 function hudDe(v) {
   const f = fusoDe(v), dest = v.destino?.iata || '';
-  if (v.estado === 'em_voo') return [['Falta', duracao(faltaMin(v), true)], [`Chega em ${dest}`, hora(pousoDe(v), f), '', true], ['Posição', 'estimada']];
-  if (noSolo(v)) return [['Onde está', v.estado === 'no_portao' || v.estado === 'atrasado' ? 'No solo' : 'Ainda no solo'],
-    [v.estado === 'atrasado' ? 'Nova saída' : 'Saída', hora(h(v).saida_estimada || saidaDe(v), f)], [`Chega em ${dest}`, hora(pousoDe(v), f), '', true]];
+  if (v.estado === 'em_voo') return [['Falta', v.sem_novo_horario ? 'Atrasado' : duracao(faltaMin(v), true)], [`Chega em ${dest}`, quandoPousa(v, 'após '), '', true], ['Posição', 'estimada']];
+  if (noSolo(v)) return [['Onde está', v.taxiando ? 'Taxiando' : v.estado === 'no_portao' || v.estado === 'atrasado' ? 'No solo' : 'Ainda no solo'],
+    [v.taxiando ? 'Saiu' : v.estado === 'atrasado' ? 'Nova saída' : 'Saída', hora(v.taxiando ? saidaDe(v) : h(v).saida_estimada || saidaDe(v), f)], [`Chega em ${dest}`, quandoPousa(v, 'após '), '', true]];
   return null;
 }
 function tituloStatus(v, insc) { return insc?.apelido ? insc.apelido : `Voo ${codigo(v)}`; }
@@ -802,7 +822,7 @@ async function pintarAvisosStatus(v, insc) {
   const ligar = $('[data-ligar]', el);
   if (ligar) ligar.onclick = async () => {
     ocupado(ligar, true);
-    const r = await ligarAvisos(insc.id).catch(() => 'falhou');
+    const r = await ligarAvisos(insc.id, pedirPermissao()).catch(() => 'falhou');
     ocupado(ligar, false);
     avisar(r === 'ok' ? 'Pronto! Vamos te avisar.' : r === 'negado' ? 'As notificações continuam bloqueadas neste navegador.' : TOAST_AVISO[r] || TOAST_AVISO.falhou, 5000);
     pintarAvisosStatus(v, insc);
@@ -890,7 +910,7 @@ function cenaStatus(v, { hud, globoCelular }, manterCamera) {
   const destino = v.estado === 'cancelado' ? placaMini(v.destino.iata, 'Cancelado', 'critico')
     : v.estado === 'desviado' ? placaMini(v.destino.iata, 'Desviado', 'desvio')
     : terminou(v) ? placaMini(v.destino.iata, `pousou ${hora(h(v).pouso_real || pousoDe(v), f)}`, 'pousou')
-    : placaMini(v.destino.iata, `chega ${hora(pousoDe(v), f)}`);
+    : placaMini(v.destino.iata, `chega ${quandoPousa(v)}`);
   const comFoco = !['cancelado', 'desviado'].includes(v.estado);
   const viagem = viagemDe(v.fa_flight_id);
   if (viagem) {
@@ -901,7 +921,7 @@ function cenaStatus(v, { hud, globoCelular }, manterCamera) {
     const p0 = pernas[0].voo;
     if (tem(p0.fa_flight_id)) rotulos.push({ id: p0.fa_flight_id, onde: 'a', classe: 'rotulo--aero', html: placaMini(p0.origem.iata, '') });
     pernas.slice(0, -1).forEach(p => { if (tem(p.voo.fa_flight_id)) rotulos.push({ id: p.voo.fa_flight_id, onde: 'b', classe: 'rotulo--aero', html: placaMini(p.voo.destino.iata, 'conexão') }); });
-    if (tem(ult.fa_flight_id)) rotulos.push({ id: ult.fa_flight_id, onde: 'b', html: ult.fa_flight_id === v.fa_flight_id ? destino : placaMini(ult.destino.iata, `chega ${hora(pousoDe(ult), fusoDe(ult))}`) });
+    if (tem(ult.fa_flight_id)) rotulos.push({ id: ult.fa_flight_id, onde: 'b', html: ult.fa_flight_id === v.fa_flight_id ? destino : placaMini(ult.destino.iata, `chega ${quandoPousa(ult)}`) });
     return cenaGlobo({ voos, foco: comFoco ? v.fa_flight_id : null, destaque: v.fa_flight_id, enquadrar: ids, hud: comFoco ? hud : null, globoCelular, manterCamera, rotulos });
   }
   return cenaGlobo({
@@ -1311,6 +1331,8 @@ function mostrar(focar = false) {
   if (focar && nome !== 'status') { const h1 = $('.tela.ativa h1:not([hidden])'); h1?.setAttribute('tabindex', '-1'); h1?.focus({ preventScroll: true }); }
 }
 addEventListener('hashchange', () => mostrar(true));
+// No celular com globo, o cabeçalho é transparente sobre ele e ganha fundo quando o conteúdo sobe.
+addEventListener('scroll', () => document.body.toggleAttribute('data-rolado', scrollY > 8), { passive: true });
 
 /* ============================================================ INÍCIO DO APP */
 async function iniciar() {
