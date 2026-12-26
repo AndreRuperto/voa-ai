@@ -51,13 +51,14 @@ export function normalizarVoo(novo, anterior = null) {
 
 /** Monta o objeto de aeroporto do contrato, completando pela lista estática. */
 function lugar(a) {
-  if (!a) return { iata: null, icao: null, nome: null, cidade: null, lat: null, lon: null, fuso: null };
+  if (!a) return { iata: null, icao: null, nome: null, cidade: null, uf: null, lat: null, lon: null, fuso: null };
   const est = aeroporto(a.code_icao) || aeroporto(a.code_iata) || aeroporto(a.code);
   return {
     iata: a.code_iata || est?.iata || null,
     icao: a.code_icao || est?.icao || null,
     nome: est?.nome || a.name || a.code || null,
     cidade: est?.cidade || a.city || null,
+    uf: est?.uf || null,
     lat: est?.lat ?? null,
     lon: est?.lon ?? null,
     fuso: a.timezone || est?.fuso || null,

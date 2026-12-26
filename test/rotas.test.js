@@ -83,7 +83,7 @@ test('lugares: países em PT-BR e aeroportos de mais movimento primeiro', async 
   for (const [pais, principal] of [['BR', 'GRU'], ['JP', 'NRT'], ['AE', 'DXB'], ['FR', 'CDG']]) {
     assert.equal((await c.pedir(`/api/lugares/aeroportos?pais=${pais}`)).json.aeroportos[0].iata, principal, pais);
   }
-  assert.deepEqual(Object.keys(a.json.aeroportos[0]), ['iata', 'icao', 'nome', 'cidade', 'lat', 'lon', 'grande']);
+  assert.deepEqual(Object.keys(a.json.aeroportos[0]), ['iata', 'icao', 'nome', 'cidade', 'uf', 'lat', 'lon', 'grande']);
   assert.equal((await c.pedir('/api/lugares/aeroportos')).status, 400);
 });
 

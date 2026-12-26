@@ -17,9 +17,12 @@ function ler(nome, vazio) {
 const dadosAero = ler('aeroportos.json', { paises: [], aeroportos: [] });
 const dadosCia = ler('companhias.json', { companhias: {} });
 
+const ufPorIata = new Map(Object.entries(ler('uf-br.json', { ufs: {} }).ufs).flatMap(([uf, iatas]) => iatas.map((i) => [i, uf])));
+
 const porIata = new Map();
 const porIcao = new Map();
 for (const a of dadosAero.aeroportos) {
+  a.uf = (a.pais === 'BR' && ufPorIata.get(a.iata)) || null;   // estado, só para o Brasil
   porIata.set(a.iata, a);
   if (a.icao) porIcao.set(a.icao, a);
 }
@@ -44,7 +47,7 @@ export function aeroportosDoPais(pais) {
   return dadosAero.aeroportos
     .filter((a) => a.pais === c)
     .sort((x, y) => ((y.rotas || 0) - (x.rotas || 0)) || (y.grande - x.grande) || String(x.cidade || x.nome).localeCompare(String(y.cidade || y.nome), 'pt-BR'))
-    .map(({ iata, icao, nome, cidade, lat, lon, grande }) => ({ iata, icao, nome, cidade, lat, lon, grande }));
+    .map(({ iata, icao, nome, cidade, uf, lat, lon, grande }) => ({ iata, icao, nome, cidade, uf, lat, lon, grande }));
 }
 
 /** Nome da companhia pelo ICAO do operador. */

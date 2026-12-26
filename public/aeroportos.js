@@ -22,12 +22,11 @@ export function filtrarAeroportos(aeroportos, termo) {
   return [...exato, ...comeca, ...contem];
 }
 
-/** "Guarulhos, São Paulo"; só "Salvador" quando nome e cidade são iguais. */
+/** "Guarulhos, São Paulo, SP"; só "Salvador, BA" quando nome e cidade são iguais. */
 export function rotuloAeroporto(a) {
   const nome = a?.nome || '', cidade = a?.cidade || '';
-  if (!nome) return cidade;
-  if (!cidade || normalizar(cidade) === normalizar(nome)) return nome;
-  return `${nome}, ${cidade}`;
+  const lugar = !nome ? cidade : !cidade || normalizar(cidade) === normalizar(nome) ? nome : `${nome}, ${cidade}`;
+  return lugar && a?.uf ? `${lugar}, ${a.uf}` : lugar;
 }
 
 /** Frase do anúncio (aria-live) depois de filtrar. */

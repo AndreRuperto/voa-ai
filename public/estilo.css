@@ -230,6 +230,9 @@ a { color: inherit; }
 .ponta--fim { text-align: right; }
 .ponta__codigo { font: 700 var(--fs-g)/1 var(--f-placa); }
 .ponta__cidade { font-size: var(--fs-pp); color: var(--c-tinta-suave); }
+/* cidade e estado: o que diz de onde a onde é o voo para quem não conhece o aeroporto */
+.ponta__uf { color: var(--c-tinta); font-weight: 600; }
+.trajeto .ponta { max-width: 150px; }
 .ponta__hora { font: 700 var(--fs-m)/1.2 var(--f-placa); margin-top: var(--e-1); }
 .cartao-voo__aviao { align-self: center; width: 24px; height: 24px; fill: var(--c-tinta-suave); transform: rotate(90deg); }
 .previa { background: var(--c-superficie); border: 1px solid var(--c-linha); border-radius: var(--r-cartao); padding: var(--e-3) var(--e-4);

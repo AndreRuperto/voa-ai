@@ -4,10 +4,10 @@ import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
 
 const FA = 'GLO1010-1798097887-airline-365p';
-const lugar = (iata, nome, cidade, lat, lon) => ({ iata, icao: 'SB' + iata, nome, cidade, lat, lon, fuso: 'America/Sao_Paulo' });
+const lugar = (iata, nome, cidade, uf, lat, lon) => ({ iata, uf, icao: 'SB' + iata, nome, cidade, lat, lon, fuso: 'America/Sao_Paulo' });
 const VOO = {
   fa_flight_id: FA, ident: 'GLO1010', ident_iata: 'G31010', companhia: 'Gol Transportes Aéreos', aeronave: 'B738',
-  origem: lugar('CGH', 'Congonhas', 'São Paulo', -23.6277, -46.6546), destino: lugar('SDU', 'Santos Dumont', 'Rio de Janeiro', -22.9104, -43.1628),
+  origem: lugar('CGH', 'Congonhas', 'São Paulo', 'SP', -23.6277, -46.6546), destino: lugar('SDU', 'Santos Dumont', 'Rio de Janeiro', 'RJ', -22.9104, -43.1628),
   horarios: { saida_prevista: '2026-12-26T12:20:00Z', saida_estimada: '2026-12-26T12:20:00Z', saida_real: '2026-12-26T12:20:00Z', decolagem_real: '2026-12-26T13:36:28Z',
     pouso_previsto: '2026-12-26T13:10:00Z', pouso_estimado: '2026-12-26T14:16:28Z', pouso_real: null,
     chegada_prevista: '2026-12-26T13:20:00Z', chegada_estimada: '2026-12-26T14:26:28Z', chegada_real: null },
@@ -44,6 +44,11 @@ test.describe('globo em tela cheia', () => {
 
   test('o botão desce o painel, sobra a ponta e o toque traz de volta', async ({ page }) => {
     await abrirVoo(page);
+    const trajeto = page.locator('.trajeto');
+    await expect(trajeto).toContainText('São Paulo, SP');
+    await expect(trajeto).toContainText('Rio de Janeiro, RJ');
+    expect(await trajeto.evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true);
+    expect((await page.locator('.trajeto__barra').boundingBox()).width).toBeGreaterThan(60);
     await capturar(page, 'aberto');
     await page.getByRole('button', { name: 'Esconder detalhes e ver só o globo' }).click();
     await esperarRecolhido(page);

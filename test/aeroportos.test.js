@@ -54,6 +54,8 @@ test('filtrarAeroportos: aguenta campos faltando', () => {
 test('rotuloAeroporto: nome e, se for diferente, a cidade', () => {
   assert.equal(rotuloAeroporto(AEROS[0]), 'Guarulhos, São Paulo');
   assert.equal(rotuloAeroporto(AEROS[3]), 'Salvador');
+  assert.equal(rotuloAeroporto({ ...AEROS[0], uf: 'SP' }), 'Guarulhos, São Paulo, SP');
+  assert.equal(rotuloAeroporto({ ...AEROS[3], uf: 'BA' }), 'Salvador, BA');
   assert.equal(rotuloAeroporto({ iata: 'XXX', cidade: 'Lugar' }), 'Lugar');
   assert.equal(rotuloAeroporto({ iata: 'XXX' }), '');
 });
