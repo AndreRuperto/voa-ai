@@ -1,13 +1,21 @@
 # Próximos passos
 
-## 26/12 — Voo atrasado e avisos (branch `fix/voo-atrasado-e-avisos`)
+## 26/12 — Globo em tela cheia no celular e instalação (branch `feat/instalar-e-globo-tela-cheia`)
+- Feito: o painel do voo desce até uma ponta (`public/painel-celular.js`) e o globo ocupa a tela; botão "Instalar no
+  celular" no início e em Meus voos (`public/instalar.js`), com o passo a passo quando o navegador não oferece o pedido.
+- Testes: `e2e/globo-tela-cheia.spec.js`.
+- [ ] Conferir no Samsung Internet: arrastar o painel e instalar
+- [ ] Prancha: puxador, painel recolhido e botão de instalar
+
+## 26/12 — Voo atrasado e avisos (PR 6, no ar desde 10:54)
 Teste real com o G3 1010 (CGH → SDU), que ficou mais de 1 h taxiando sem o app avisar o atraso.
 - Feito: placa "Taxiando"; atraso sem novo horário na tela e no push; consulta a cada 10 min no taxi; aviso "está
   chegando" no agendador; "Me avisar" com um pedido de permissão só e limite de tempo; avião no trajeto; cabeçalho com fundo.
 - Testes: `npm test` e `npx playwright test`. O caso real está em `test/voo-atrasado.test.js` e `e2e/voo-atrasado.spec.js`.
 - [ ] Testar o primeiro "Me avisar" no Samsung Internet do celular (limpar a permissão do site antes). A trava foi
   reproduzida só com um navegador simulado que não responde.
-- [ ] Conferir num voo real os pushes de atraso sem horário e de "está chegando"
+- [x] Push num voo real: a notificação chegou no celular do André com o G3 1010 (26/12)
+- [ ] Conferir num voo real o push de atraso sem horário
 - [ ] Conexões (`public/viagens.js`) ainda usam a chegada estimada: um voo sem novo horário não acusa conexão em risco
 - [ ] Prancha: placa "Taxiando" e trajeto com o avião
 

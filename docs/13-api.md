@@ -44,8 +44,8 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
   "fa_flight_id": "TAP103-1734567890-schedule-0001",
   "ident": "TAP103", "ident_iata": "TP103",
   "companhia": "TAP Air Portugal", "aeronave": "A339",
-  "origem":  { "iata": "LIS", "icao": "LPPT", "nome": "Lisboa", "cidade": "Lisboa", "lat": 38.77, "lon": -9.13, "fuso": "Europe/Lisbon" },
-  "destino": { "iata": "GRU", "icao": "SBGR", "nome": "Guarulhos", "cidade": "São Paulo", "lat": -23.43, "lon": -46.47, "fuso": "America/Sao_Paulo" },
+  "origem":  { "iata": "LIS", "icao": "LPPT", "nome": "Lisboa", "cidade": "Lisboa", "uf": null, "lat": 38.77, "lon": -9.13, "fuso": "Europe/Lisbon" },
+  "destino": { "iata": "GRU", "icao": "SBGR", "nome": "Guarulhos", "cidade": "São Paulo", "uf": "SP", "lat": -23.43, "lon": -46.47, "fuso": "America/Sao_Paulo" },
   "horarios": {
     "saida_prevista": "…Z", "saida_estimada": "…Z", "saida_real": null,
     "decolagem_real": null,
@@ -88,7 +88,7 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
 | `PUT` | `/api/inscricoes/:id/push` | Corpo `{"push":PushSubscription}`. Liga o push depois da permissão |
 | `DELETE` | `/api/inscricoes/:id` | `204`. Apaga o alerta se era o último inscrito (R3) |
 | `GET` | `/api/lugares/paises` | `{"paises":[{"codigo":"PT","nome":"Portugal","aeroportos":3}]}` (nome em PT-BR) |
-| `GET` | `/api/lugares/aeroportos?pais=PT` | `{"aeroportos":[{"iata","icao","nome","cidade","lat","lon","grande":bool}]}` grandes primeiro |
+| `GET` | `/api/lugares/aeroportos?pais=PT` | `{"aeroportos":[{"iata","icao","nome","cidade","uf","lat","lon","grande":bool}]}` grandes primeiro |
 | `GET` | `/api/rotas/buscar?de=LIS,OPO&para=GRU&data=2026-11-14` | `{"pares":[{"de","para","cache":bool,"voos":[Voo…],"viagens"?:[{"pernas":[Voo, Voo]}]}]}`. Máx. 3 pares, cache de 30 min por par+dia, `connection=nonstop`. Com `&escala=1`, mais uma consulta por par com `connection=onestop` (a AeroAPI não aceita data com escala: devolve as próximas saídas, por heurística, e pode vir incompleta); o servidor guarda as pernas, filtra pelo dia da 1ª saída e faz cache de 30 min por par. Conta como uma busca no limite diário |
 | `GET` | `/v/:fa_flight_id` | Devolve o `index.html` (o front abre a tela de status desse voo e oferece "Me avisar") |
 | `POST` | `/webhook/aeroapi/:segredo` | Callback da AeroAPI. Segredo errado → `404`. Responde `200` na hora e processa depois |

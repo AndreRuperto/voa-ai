@@ -4,6 +4,8 @@
 import { get, post, put, del, mensagemDe } from '/api.js';
 import { agruparViagens, conexao, momentoDaViagem } from '/viagens.js';
 import { comLimite, esperarPermissao, LIMITE_PUSH_MS } from '/avisos.js';
+import { prepararInstalacao } from '/instalar.js';
+import { criarPainelCelular } from '/painel-celular.js';
 import { SeletorPais } from '/seletor-pais.js';
 import { VERSAO_LUGARES } from '/paises.js';
 import { BuscaAeroporto } from '/seletor-aeroporto.js';
@@ -31,9 +33,11 @@ const toast = $('#toast');
 function avisar(msg, ms = 3600) { toast.textContent = msg; toast.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => toast.hidden = true, ms); }
 
 const folha = $('#folha');
+/** Sem `sim`, é só uma explicação com um botão para fechar. */
 function confirmar({ titulo, texto, sim, nao, perigo = true }) {
+  $('#folha-sim').hidden = !sim;
   $('#folha-titulo').textContent = titulo; $('#folha-texto').textContent = texto;
-  $('#folha-sim').textContent = sim; $('#folha-nao').textContent = nao;
+  $('#folha-sim').textContent = sim || ''; $('#folha-nao').textContent = nao;
   $('#folha-sim').style.background = perigo ? 'var(--c-cancelado)' : '';
   folha.returnValue = ''; folha.showModal();
   return new Promise(r => folha.addEventListener('close', () => r(folha.returnValue === 'sim'), { once: true }));
@@ -59,6 +63,12 @@ const fusoDe = v => v?.destino?.fuso || undefined;
 const h = v => v?.horarios || {};
 const nomeCurto = a => (a?.nome && a.nome.length <= 22 ? a.nome : a?.cidade || a?.nome || a?.iata || '');
 const cidade = a => a?.cidade || a?.nome || a?.iata || '';
+// com o estado, nos aeroportos do Brasil: "São Paulo, SP" e "Congonhas (SP)"
+const cidadeUF = a => cidade(a) + (a?.uf ? `, ${a.uf}` : '');
+const curtoUF = a => nomeCurto(a) + (a?.uf ? ` (${a.uf})` : '');
+/** Ponta do trajeto: aeroporto e, embaixo, cidade e estado. Numa linha só quando os dois têm o mesmo nome. */
+const pontaLugar = a => nomeCurto(a) === cidade(a) ? `<span class="ponta__cidade">${esc(cidadeUF(a))}</span>`
+  : `<span class="ponta__cidade">${esc(nomeCurto(a))}</span><span class="ponta__cidade ponta__uf">${esc(cidadeUF(a))}</span>`;
 const saidaDe = v => h(v).saida_real || h(v).saida_estimada || h(v).saida_prevista;
 const pousoDe = v => h(v).pouso_real || h(v).pouso_estimado || h(v).pouso_previsto || h(v).chegada_estimada || h(v).chegada_prevista;
 const chegadaDe = v => h(v).chegada_real || h(v).chegada_estimada || h(v).chegada_prevista || pousoDe(v);
@@ -340,6 +350,10 @@ const iosSemInstalar = ehIOS && ehSafari && !instalado;
 const suportaPush = () => isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function mostrarCaixasIOS() { $$('[data-so-ios]').forEach(el => el.hidden = !iosSemInstalar); }
 
+prepararInstalacao({ botoes: $$('[data-instalar]'), instalado, ehIOS,
+  explicar: texto => confirmar({ titulo: 'Instalar o Voa Aí', texto, nao: 'Entendi', perigo: false }),
+  aoInstalar: () => avisar('Voa Aí instalado. Procure o ícone na tela inicial.', 5000) });
+
 let registroSW = null;
 function registrarSW() {
   if (!('serviceWorker' in navigator)) return Promise.resolve(null);
@@ -428,13 +442,16 @@ function obterGlobo() {
 const paraGlobo = (v, id = v.fa_flight_id) => ({ id, a: v.origem, b: v.destino, t: progresso(v), aeronave: v.aeronave,
   tipo: v.estado === 'cancelado' ? 'cancelado' : v.estado === 'desviado' ? 'opcao' : 'voo' });
 
+const painelVoo = criarPainelCelular({ painel: $('#painel'), puxador: $('#puxador'), barraCamera: $('.painel-globo'), desktop, reduzir, aoMudar: () => globo?.ajustar() });
+
 /** cfg: { voos:[entrada], foco, destaque, enquadrar, girar, hud:[[dt,dd,un,chegada]], globoCelular, rotulos, manterCamera } */
 async function cenaGlobo(cfg) {
   ultimaCena = cfg;
   const foco = !!cfg.foco;
   document.body.toggleAttribute('data-hud', !!cfg.hud);
   if (cfg.hud) preencherHud($('#hud'), cfg.hud);
-  $$('.recolher').forEach(b => b.hidden = !foco);
+  $$('.recolher').forEach(b => b.hidden = desktop.matches ? !foco : !cfg.globoCelular);
+  if (!cfg.globoCelular && !desktop.matches && painelVoo.recolhido()) painelVoo.abrirDireto();
   const precisa = desktop.matches || cfg.globoCelular;
   document.body.toggleAttribute('data-globo-celular', !!cfg.globoCelular && !!globo);
   if (!precisa) { document.body.removeAttribute('data-camera'); return; }
@@ -459,11 +476,10 @@ function marcarModo() { $$('[data-cam]').forEach(b => b.setAttribute('aria-press
 $$('[data-cam]').forEach(b => b.addEventListener('click', () => { modoCamera = b.dataset.cam; marcarModo(); globo?.modo(modoCamera); }));
 $$('[data-recolher]').forEach(b => b.addEventListener('click', () => {
   const recolher = b.dataset.recolher === 'sim';
-  document.body.toggleAttribute('data-recolhido', recolher);
-  globo?.ajustar();
-  $(recolher ? '.mostrar-painel' : '.tela.ativa [data-recolher]')?.focus();
+  painelVoo.trocar(recolher);
+  $(!recolher ? '.tela.ativa [data-recolher]' : desktop.matches ? '.mostrar-painel' : '#puxador')?.focus({ preventScroll: true });
 }));
-desktop.addEventListener('change', () => { globo?.ajustar(); if (ultimaCena) cenaGlobo({ ...ultimaCena }); pintarDicaGlobo(); });
+desktop.addEventListener('change', () => { painelVoo.abrirDireto(); if (ultimaCena) cenaGlobo({ ...ultimaCena }); pintarDicaGlobo(); });
 
 /** Globo das telas com vários voos (início, entrar, meus voos): todos os acompanhados. */
 function voosAcompanhados() {
@@ -545,9 +561,9 @@ function cartaoVoo(v, marcado) {
     <input type="radio" name="voo" value="${esc(v.fa_flight_id)}"${marcado ? ' checked' : ''}>
     <span class="cartao-voo__corpo">
       <span class="cartao-voo__cia"><span>${esc(cia || codigo(v))}</span><span class="cartao-voo__marca" aria-hidden="true"></span></span>
-      <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(cidade(v.origem))}</span><span class="ponta__hora num">sai ${hora(sai, f)}</span></span>
+      <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(cidadeUF(v.origem))}</span><span class="ponta__hora num">sai ${hora(sai, f)}</span></span>
       ${icone('i-aviao', ' class="cartao-voo__aviao"')}
-      <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(cidade(v.destino))}</span><span class="ponta__hora num">chega ${hora(chega, f)}${maisDia}</span></span>
+      <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(cidadeUF(v.destino))}</span><span class="ponta__hora num">chega ${hora(chega, f)}${maisDia}</span></span>
     </span>
   </label>`;
 }
@@ -566,9 +582,9 @@ function cartaoTrecho(v, n) {
   const cia = [`Trecho ${n}`, codigo(v), v.companhia, v.aeronave].filter(Boolean).join(' · ');
   return `<li class="cartao-voo cartao-voo--trecho"><span class="cartao-voo__corpo">
       <span class="cartao-voo__cia"><span>${esc(cia)}</span></span>
-      <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(cidade(v.origem))}</span><span class="ponta__hora num">sai ${hora(sai, f)}</span></span>
+      <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(cidadeUF(v.origem))}</span><span class="ponta__hora num">sai ${hora(sai, f)}</span></span>
       ${icone('i-aviao', ' class="cartao-voo__aviao"')}
-      <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(cidade(v.destino))}</span><span class="ponta__hora num">chega ${hora(chega, f)}${maisDia}</span></span>
+      <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(cidadeUF(v.destino))}</span><span class="ponta__hora num">chega ${hora(chega, f)}${maisDia}</span></span>
     </span></li>`;
 }
 function modoConfirmacao(viagem) {
@@ -722,26 +738,26 @@ function linhaDoTempo(v) {
   }).join('')}</ol></section>`;
 }
 function trajeto(v) {
-  const t = progresso(v), f = fusoDe(v), o = nomeCurto(v.origem), d = nomeCurto(v.destino);
+  const t = progresso(v), f = fusoDe(v), o = nomeCurto(v.origem), d = nomeCurto(v.destino), de = curtoUF(v.origem), para = curtoUF(v.destino);
   let aria, resto = '';
-  if (v.estado === 'cancelado') aria = `De ${o} a ${d}. Voo cancelado, o avião não saiu.`;
-  else if (v.estado === 'desviado') { aria = `De ${o} a ${d}. O voo foi desviado e não vai pousar em ${d}.`; resto = `Desviado: não vai pousar em ${d}`; }
+  if (v.estado === 'cancelado') aria = `De ${de} a ${para}. Voo cancelado, o avião não saiu.`;
+  else if (v.estado === 'desviado') { aria = `De ${de} a ${para}. O voo foi desviado e não vai pousar em ${d}.`; resto = `Desviado: não vai pousar em ${d}`; }
   else if (v.estado === 'em_voo') {
     const falta = faltaMin(v);
-    aria = `De ${o} a ${d}. Pelo horário, o avião já fez cerca de ${Math.round(t * 100)}% do caminho${v.sem_novo_horario ? ' e já devia ter pousado' : `; faltam ${duracao(falta)}`}.`;
+    aria = `De ${de} a ${para}. Pelo horário, o avião já fez cerca de ${Math.round(t * 100)}% do caminho${v.sem_novo_horario ? ' e já devia ter pousado' : `; faltam ${duracao(falta)}`}.`;
     resto = v.sem_novo_horario ? 'Já devia ter pousado. Sem novo horário' : `Faltam ${duracao(falta)} de voo`;
   } else if (v.taxiando) {
-    aria = `De ${o} a ${d}. O avião está taxiando em ${o}, ainda não decolou.`;
+    aria = `De ${de} a ${para}. O avião está taxiando em ${o}, ainda não decolou.`;
     resto = `Taxiando em ${o}, ainda não decolou`;
   } else if (noSolo(v)) {
     const nova = v.estado === 'atrasado';
-    aria = `De ${o} a ${d}. O avião ainda está no solo em ${o}.`;
+    aria = `De ${de} a ${para}. O avião ainda está no solo em ${o}.`;
     resto = `Ainda no solo. ${nova ? 'Nova saída' : 'Saída'} às ${hora(h(v).saida_estimada || saidaDe(v), f)}`;
-  } else { aria = `De ${o} a ${d}. O avião já pousou em ${d}.`; resto = `Pousou às ${hora(h(v).pouso_real || pousoDe(v), f)}`; }
+  } else { aria = `De ${de} a ${para}. O avião já pousou em ${d}.`; resto = `Pousou às ${hora(h(v).pouso_real || pousoDe(v), f)}`; }
   return `<div class="trajeto" role="img" aria-label="${esc(aria)}">
-    <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span><span class="ponta__cidade">${esc(o)}</span></span>
+    <span class="ponta"><span class="ponta__codigo">${esc(v.origem?.iata || '')}</span>${pontaLugar(v.origem)}</span>
     <span class="trajeto__barra" style="--t:${t.toFixed(3)}"${v.estado === 'cancelado' ? ' data-cancelado' : ''}><i></i>${v.estado === 'cancelado' || v.estado === 'desviado' ? '' : icone('i-aviao')}</span>
-    <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__cidade">${esc(d)}</span></span>
+    <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span>${pontaLugar(v.destino)}</span>
   </div>${resto ? `<p class="trajeto__resto num">${esc(resto)}</p>` : ''}`;
 }
 function hudDe(v) {
@@ -755,6 +771,7 @@ function tituloStatus(v, insc) { return insc?.apelido ? insc.apelido : `Voo ${co
 
 function pintarCabecaStatus(v, insc) {
   pintar($('#st-cabeca'), `<div class="quem"><h1 id="t-status" tabindex="-1">${esc(tituloStatus(v, insc))}</h1><small>${esc(v.companhia || '')}</small></div>${placa(v)}`);
+  pintar($('#puxador-resumo'), placaMiniVoo(v));
 }
 function pintarCorpoStatus(v, insc) {
   const f = fusoDe(v), hud = hudDe(v), globoCelular = ['em_voo', 'atrasado'].includes(v.estado) && temCoordenadas(v);
@@ -832,7 +849,7 @@ function secaoViagem({ pernas }, id) {
   const i = pernas.findIndex(p => p.voo.fa_flight_id === id), destino = pernas[pernas.length - 1].voo.destino;
   const linhas = pernas.map((p, j) => {
     const v = p.voo, aqui = j === i;
-    const corpo = `<span class="viagem__n num" aria-hidden="true">${j + 1}</span><span class="viagem__txt"><b class="num">${esc(codigo(v))}</b> ${esc(nomeCurto(v.origem))} a ${esc(nomeCurto(v.destino))}</span>${placaMiniVoo(v)}`;
+    const corpo = `<span class="viagem__n num" aria-hidden="true">${j + 1}</span><span class="viagem__txt"><b class="num">${esc(codigo(v))}</b> ${esc(curtoUF(v.origem))} a ${esc(curtoUF(v.destino))}</span>${placaMiniVoo(v)}`;
     return (j ? conexaoHtml(pernas[j - 1].voo, v) : '') + (aqui
       ? `<li class="viagem__linha" aria-current="true">${corpo}<span class="sr">, este voo</span></li>`
       : `<li class="viagem__linha"><a href="#status/${encodeURIComponent(v.fa_flight_id)}">${corpo}</a></li>`);
@@ -1055,7 +1072,7 @@ function itemVooHtml(i, { trecho } = {}) {
       <a class="item-voo__link" href="#status/${encodeURIComponent(id)}">
         <span class="item-voo__nome">${esc(quem)}</span>
         ${placaMiniVoo(v)}
-        <span class="item-voo__trecho">${esc(nomeCurto(v.origem))} a ${esc(nomeCurto(v.destino))}, ${esc(diaRelativo(saidaDe(v), fusoDe(v)))}</span>
+        <span class="item-voo__trecho">${esc(curtoUF(v.origem))} a ${esc(curtoUF(v.destino))}, ${esc(diaRelativo(saidaDe(v), fusoDe(v)))}</span>
       </a>
       <button class="item-voo__remover" type="button" aria-label="${esc(rotulo)}" data-remover="${esc(i.id)}">${icone('i-lixo')}</button>
     </li>`;
@@ -1112,7 +1129,7 @@ async function trocarPais(sel, alvo, marcarMaior, busca) {
   try {
     const lista = await aeroportosDe(sel.value);
     if (!lista.length) { alvo.innerHTML = '<p class="dica">Nenhum aeroporto com voos regulares nesse país.</p>'; atualizarPares(); return; }
-    alvo.innerHTML = lista.map((a, i) => `<label><input type="checkbox" value="${esc(a.iata)}"${marcarMaior && i === 0 ? ' checked' : ''}><span><b>${esc(a.iata)}</b><small>${esc(nomeCurto(a))}</small></span></label>`).join('');
+    alvo.innerHTML = lista.map((a, i) => `<label><input type="checkbox" value="${esc(a.iata)}"${marcarMaior && i === 0 ? ' checked' : ''}><span><b>${esc(a.iata)}</b><small>${esc(curtoUF(a))}</small></span></label>`).join('');
     busca.definirAeroportos(lista);
   } catch (e) { alvo.innerHTML = ''; mostrarErro(erroRota, esc(mensagemDe(e))); }
   atualizarPares();
@@ -1297,7 +1314,7 @@ async function telaMapa(args) {
       <a class="item-voo__link" href="#status/${encodeURIComponent(id)}">
         <span class="item-voo__nome">${esc(codigo(v))}${n ? ` · ${esc(plural(n, 'acompanha', 'acompanham'))}` : ''}</span>
         ${placaMiniVoo(v)}
-        <span class="item-voo__trecho">${esc(nomeCurto(v.origem))} a ${esc(nomeCurto(v.destino))}, ${esc(diaRelativo(saidaDe(v), fusoDe(v)))}</span>
+        <span class="item-voo__trecho">${esc(curtoUF(v.origem))} a ${esc(curtoUF(v.destino))}, ${esc(diaRelativo(saidaDe(v), fusoDe(v)))}</span>
       </a></li>`;
   }).join('');
   // rótulo só nos aviões no ar (os que esperam para decolar ficam todos em cima do aeroporto)
@@ -1322,7 +1339,7 @@ function mostrar(focar = false) {
   pintarDias();
   $$('.tela').forEach(s => s.classList.toggle('ativa', s.dataset.tela === nome));
   document.body.dataset.tela = nome;
-  if (nome !== telaAtual) { document.body.removeAttribute('data-recolhido'); globo?.ajustar(); }
+  if (nome !== telaAtual) painelVoo.abrirDireto();
   if (nome !== 'status') { pararAtualizacao(); statusId = null; }
   telaAtual = nome;
   $('#painel').scrollTop = 0; scrollTo(0, 0);

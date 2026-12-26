@@ -1,0 +1,32 @@
+{
+  "descricao": "UF de cada aeroporto brasileiro da lista (IATA). Curado à mão e aplicado por server/lugares.js.",
+  "ufs": {
+    "AC": ["CZS", "RBR"],
+    "AL": ["MCZ"],
+    "AM": ["MAO", "MNX", "SJL", "TBT", "TFF"],
+    "AP": ["MCP"],
+    "BA": ["BPS", "IOS", "PAV", "SSA", "VDC"],
+    "CE": ["FOR", "JJD"],
+    "DF": ["BSB"],
+    "ES": ["VIX"],
+    "GO": ["GYN"],
+    "MA": ["IMP", "SLZ"],
+    "MG": ["AAX", "CNF", "GVR", "IPN", "IZA", "JDF", "MOC", "UBA", "UDI"],
+    "MS": ["CGR", "CMG", "PMG"],
+    "MT": ["AFL", "CGB", "ROO"],
+    "PA": ["ATM", "BEL", "CKS", "ITB", "MAB", "STM", "TMT", "TUR"],
+    "PB": ["CPV", "JPA"],
+    "PE": ["FEN", "PNZ", "REC"],
+    "PI": ["PHB", "THE"],
+    "PR": ["CAC", "CWB", "IGU", "LDB", "MGF", "PGZ"],
+    "RJ": ["CAW", "GIG", "SDU"],
+    "RN": ["MVF", "NAT"],
+    "RO": ["BVH", "PVH"],
+    "RR": ["BVB"],
+    "RS": ["CXJ", "GEL", "PET", "PFB", "POA", "RIA", "URG"],
+    "SC": ["FLN", "JOI", "LAJ", "NVT", "XAP"],
+    "SE": ["AJU"],
+    "SP": ["AQA", "ARU", "CGH", "GRU", "JTC", "MII", "PPB", "RAO", "SJK", "SJP", "VCP"],
+    "TO": ["AUX", "PMW"]
+  }
+}
