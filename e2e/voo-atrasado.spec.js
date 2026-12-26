@@ -111,7 +111,7 @@ test('Meus voos: conexão em risco com o primeiro voo sem novo horário', async 
   await expect(linha).toHaveText('Conexão apertada em Rio de Janeiro: no máximo 30 min para trocar de avião');
   semHora = true;   // o segundo também passou da hora e a companhia não deu outra
   await page.reload();
-  await expect(linha).toHaveText('Conexão em Rio de Janeiro: o próximo voo também atrasou e está sem novo horário. Ainda não dá para saber quanto tempo sobra');
+  await expect(linha).toHaveText('Conexão em Rio de Janeiro: o próximo voo atrasou e está sem novo horário. Ainda não dá para saber quanto tempo sobra');
   await expect(linha).toHaveClass(/conexao--atencao/);
   await capturar(page, 'conexao-indefinida', info);
 });
