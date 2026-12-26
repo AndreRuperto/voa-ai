@@ -40,6 +40,19 @@ test('risco da conexão', () => {
   assert.equal(conexao(a, voo('B', 'DXB', 'NRT', 18, 28, 'cancelado')).risco, 'perdida');
 });
 
+test('voo atrasado sem novo horário: a escala conta do mais cedo que ele pode chegar', () => {
+  const b = voo('B', 'DXB', 'NRT', 18, 28);
+  const sem = (h) => ({ ...voo('A', 'GRU', 'DXB', 1, 15, 'no_portao', { chegada_estimada: t(15) }), sem_novo_horario: { pouso_minimo: t(h - .2), chegada_minima: t(h) } });
+  const r = (h) => { const c = conexao(sem(h), b); return [c.minutos, c.risco, c.minima]; };
+  assert.deepEqual(r(16), [120, 'ok', true]);
+  assert.deepEqual(r(17.5), [30, 'apertada', true]);
+  assert.deepEqual(r(18), [0, 'perdida', true]);              // "no máximo 0 min" já é perdida
+  assert.deepEqual(r(18.5), [-30, 'perdida', true]);
+  assert.equal(conexao(voo('A', 'GRU', 'DXB', 1, 15), b).minima, false);
+  // o atraso cresce, mas os dois trechos continuam na mesma viagem
+  assert.equal(agruparViagens([insc(sem(22)), insc(b)]).length, 1);
+});
+
 test('momento da viagem', () => {
   const a = voo('A', 'GRU', 'DXB', 1, 15), b = voo('B', 'DXB', 'NRT', 18, 28);
   assert.equal(momentoDaViagem([a, b]).fase, 'antes');

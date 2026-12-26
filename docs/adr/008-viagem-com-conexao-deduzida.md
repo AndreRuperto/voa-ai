@@ -33,6 +33,8 @@ e é da mesma pessoa (mesmo apelido, ou um dos dois sem apelido).
 - Nenhuma mudança na API e nenhum custo a mais na AeroAPI. Cada perna continua com os próprios avisos.
 - O agendador faz a mesma dedução no servidor (mesmo `public/viagens.js`). Ele manda push quando a conexão fica pior
   que a planejada (apertada, depois pode perder) e uma vez quando ela volta ao normal.
+- Se o primeiro voo está atrasado sem novo horário, o risco conta do mais cedo que ele pode chegar (desde 26/12/2026). A
+  junção dos trechos continua pela hora da companhia, para a viagem não se separar enquanto o atraso cresce.
 - Uma conexão que a companhia já vendeu apertada não gera aviso. Cancelado e desviado ficam com o aviso do próprio voo.
 - Uma ida e volta no mesmo dia, com o mesmo apelido e menos de 24 h de intervalo, é lida como conexão.
 
