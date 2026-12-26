@@ -4,6 +4,7 @@
 // Avisa quando a troca de avião fica pior do que a companhia planejou (horários previstos):
 //   ok → apertada (< 45 min de portão a portão) → perdida (chega depois da saída do próximo).
 // Cada nível avisa uma vez por par de trechos; se depois voltar ao planejado, avisa que normalizou.
+// Atrasado sem novo horário, conta o mais cedo que o voo pode chegar, e o texto diz "só depois das".
 // Cancelado e desviado já têm aviso próprio do voo, então ficam de fora.
 import { agruparViagens, conexao } from '../public/viagens.js';
 import { lerVoo, vooDaLinha } from './voos.js';
@@ -16,7 +17,7 @@ const PAROU = ['cancelado', 'desviado'];
 /** O mesmo voo só com os horários planejados (para saber o risco "de fábrica" da conexão). */
 function planejado(v) {
   const h = Object.fromEntries(Object.entries(v.horarios || {}).filter(([k]) => /previst[oa]$/.test(k)));
-  return { ...v, estado: 'previsto', horarios: h };
+  return { ...v, estado: 'previsto', horarios: h, sem_novo_horario: null };
 }
 
 const lugar = (l) => l?.cidade || l?.nome || l?.iata || 'a escala';
@@ -27,7 +28,7 @@ function duracao(min) {
   const h = Math.floor(m / 60), r = m % 60;
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`;
 }
-const chegadaDe = (v) => { const h = v.horarios || {}; return h.chegada_real || h.chegada_estimada || h.chegada_prevista || h.pouso_estimado || h.pouso_previsto; };
+const chegadaDe = (v) => { const h = v.horarios || {}; return v.sem_novo_horario?.chegada_minima || h.chegada_real || h.chegada_estimada || h.chegada_prevista || h.pouso_estimado || h.pouso_previsto; };
 const saidaDe = (v) => { const h = v.horarios || {}; return h.saida_real || h.saida_estimada || h.saida_prevista; };
 
 /** Texto do aviso (o fuso é o do aeroporto da escala). */
@@ -35,13 +36,14 @@ export function mensagemConexao(nivel, a, b, { apelido = null, minutos }) {
   const onde = lugar(a.destino), fuso = a.destino?.fuso, nome = (apelido || '').trim();
   const quem = nome ? `A ${nome}` : 'Quem viaja';
   const chega = hora(chegadaDe(a), fuso), sai = hora(saidaDe(b), fuso);
+  const sem = !!a.sem_novo_horario, semHora = `O ${cod(a)} está atrasado e sem novo horário: chega só depois das ${chega}, e o ${cod(b)} sai às ${sai}.`;
   if (nivel === 'perdida') return {
     titulo: nome ? `${nome} pode perder a conexão em ${onde}` : `Pode perder a conexão em ${onde}`,
-    corpo: `⚠️ O ${cod(a)} deve chegar às ${chega}, depois da saída do ${cod(b)} (${sai}). Vale falar com a companhia.`,
+    corpo: `⚠️ ${sem ? semHora : `O ${cod(a)} deve chegar às ${chega}, depois da saída do ${cod(b)} (${sai}).`} Vale falar com a companhia.`,
   };
   if (nivel === 'apertada') return {
     titulo: `Conexão apertada em ${onde}`,
-    corpo: `🕒 O ${cod(a)} chega às ${chega} e o ${cod(b)} sai às ${sai}. ${quem} vai ter ${duracao(minutos)} para trocar de avião.`,
+    corpo: `🕒 ${sem ? semHora : `O ${cod(a)} chega às ${chega} e o ${cod(b)} sai às ${sai}.`} ${quem} vai ter ${sem ? 'no máximo ' : ''}${duracao(minutos)} para trocar de avião.`,
   };
   return {
     titulo: `Conexão em ${onde} em dia`,
@@ -101,7 +103,7 @@ export async function verificarConexoes(ctx) {
         const base = Math.max(NIVEL[plano.risco], NIVEL[antes ?? 'ok']);
         let nivel = null;
         if (NIVEL[atual.risco] > base) nivel = atual.risco;                                  // piorou
-        else if (antes && NIVEL[antes] > NIVEL[plano.risco] && NIVEL[atual.risco] <= NIVEL[plano.risco]) nivel = 'ok';   // voltou ao planejado
+        else if (!atual.minima && antes && NIVEL[antes] > NIVEL[plano.risco] && NIVEL[atual.risco] <= NIVEL[plano.risco]) nivel = 'ok';   // voltou ao planejado
         if (!nivel) continue;
         db.prepare(`INSERT INTO AVISO_CONEXAO (chave, risco, em) VALUES (?, ?, ?)
                     ON CONFLICT(chave) DO UPDATE SET risco = excluded.risco, em = excluded.em`).run(chave, nivel === 'ok' ? 'ok' : nivel, agora.toISOString());

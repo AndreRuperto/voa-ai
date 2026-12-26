@@ -12,6 +12,8 @@ const hr = (v) => v?.horarios || {};
 const saida = (v) => ms(hr(v).saida_real || hr(v).saida_estimada || hr(v).saida_prevista);
 const chegada = (v) => ms(hr(v).chegada_real || hr(v).chegada_estimada || hr(v).chegada_prevista
   || hr(v).pouso_real || hr(v).pouso_estimado || hr(v).pouso_previsto);
+/** Chegada para medir o risco: sem novo horário, a estimada já venceu e vale o mais cedo que dá para chegar. */
+const chegadaPossivel = (v) => ms(v?.sem_novo_horario?.chegada_minima) || chegada(v);
 const FIM = ['pousou', 'no_portao_destino'];
 const PAROU = ['cancelado', 'desviado'];
 
@@ -56,15 +58,17 @@ export function agruparViagens(inscricoes = []) {
 /**
  * Situação da troca de avião entre a perna `a` (voo) e a `b` (voo).
  * risco: 'ok' | 'apertada' | 'perdida'; minutos: escala pela hora estimada.
+ * minima: `a` está atrasado sem novo horário, então `minutos` é o máximo que pode sobrar.
  */
 export function conexao(a, b) {
-  const minutos = Math.round((saida(b) - chegada(a)) / MIN);
+  const minima = !!a?.sem_novo_horario;
+  const minutos = Math.round((saida(b) - chegadaPossivel(a)) / MIN);
   const partiu = !!hr(b).saida_real || ['em_voo', ...FIM].includes(b?.estado);
   let risco = 'ok';
   if (PAROU.includes(a?.estado) || PAROU.includes(b?.estado)) risco = 'perdida';
-  else if (!partiu && minutos < 0) risco = 'perdida';
+  else if (!partiu && (minutos < 0 || (minima && minutos === 0))) risco = 'perdida';
   else if (!partiu && !FIM.includes(a?.estado) && minutos < CONEXAO_APERTADA_MIN) risco = 'apertada';
-  return { aeroporto: a?.destino, minutos, risco };
+  return { aeroporto: a?.destino, minutos, risco, minima };
 }
 
 /**

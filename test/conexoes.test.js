@@ -23,11 +23,12 @@ function leg2(sobre = {}) {
     scheduled_on: iso(25.5), estimated_on: iso(25.5), scheduled_in: iso(25.7), estimated_in: iso(25.7), ...sobre });
 }
 
-function cenario() {
+/** Às 3 h, com a perna 1 no ar e no horário (ou como o teste pedir). */
+function cenario(perna1 = leg1(14, { actual_off: iso(.2) })) {
   const db = abrirBanco(':memory:'), pushes = [];
   let agora = new Date(T0 + 3 * 3600_000);
   const ctx = { db, agora: () => agora, enviarPush: async (sub, p) => pushes.push({ endpoint: sub.endpoint, ...JSON.parse(p) }) };
-  salvarVoo(db, leg1(), agora); salvarVoo(db, leg2(), agora);
+  salvarVoo(db, perna1, agora); salvarVoo(db, leg2(), agora);
   const ins = db.prepare('INSERT INTO INSCRICAO (id, fa_flight_id, aparelho_id, apelido, push_endpoint, push_p256dh, push_auth, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   ins.run('i1', 'EK262-1', 'ap1', 'Ana', 'https://push.exemplo/1', 'p', 'a', agora.toISOString());
   ins.run('i2', 'EK318-1', 'ap1', 'Ana', 'https://push.exemplo/1', 'p', 'a', agora.toISOString());
@@ -57,6 +58,33 @@ test('atrasou: avisa apertada, depois perdida, uma vez cada; e avisa quando volt
   c.mudar(leg1(14, { actual_off: iso(.2) }));                    // recuperou o atraso
   assert.equal(await verificarConexoes(c.ctx), 1);
   assert.equal(c.pushes[2].titulo, 'Conexão em Dubai em dia');
+  assert.equal(await verificarConexoes(c.ctx), 0);
+});
+
+test('atrasado sem novo horário: avisa o risco pelo mais cedo que dá, sem inventar horário', async () => {
+  const c = cenario(leg1());
+  // ainda no chão, com a decolagem (0,2 h) vencida e a companhia repetindo o horário antigo. Voo de 13,6 h + 0,2 h até o portão.
+  c.mudar(leg1(), 1);                                            // chega só depois das 14,8 h: folga
+  assert.equal(await verificarConexoes(c.ctx), 0);
+  c.mudar(leg1(), 1.7);                                          // 15,5 h: no máximo 30 min
+  assert.equal(await verificarConexoes(c.ctx), 1);
+  assert.equal(c.pushes[0].titulo, 'Conexão apertada em Dubai');
+  assert.equal(c.pushes[0].corpo, '🕒 O EK262 está atrasado e sem novo horário: chega só depois das 05:30, e o EK318 sai às 06:00. A Ana vai ter no máximo 30 min para trocar de avião.');
+  assert.equal(await verificarConexoes(c.ctx), 0);               // não repete
+  c.mudar(leg1(), 2.7);                                          // 16,5 h: depois da saída do próximo
+  assert.equal(await verificarConexoes(c.ctx), 1);
+  assert.equal(c.pushes[1].titulo, 'Ana pode perder a conexão em Dubai');
+  assert.equal(c.pushes[1].corpo, '⚠️ O EK262 está atrasado e sem novo horário: chega só depois das 06:30, e o EK318 sai às 06:00. Vale falar com a companhia.');
+  c.mudar(leg1(14.2, { actual_off: iso(.4) }), 3);               // a companhia deu horário novo, e sobra tempo
+  assert.equal(await verificarConexoes(c.ctx), 1);
+  assert.equal(c.pushes[2].titulo, 'Conexão em Dubai em dia');
+});
+
+test('sem novo horário não vira "conexão em dia"', async () => {
+  const c = cenario(leg1());
+  c.mudar(leg1(15.5, { estimated_out: iso(1.5), estimated_off: iso(1.7) }), 1);   // novo horário: 30 min de troca
+  assert.equal(await verificarConexoes(c.ctx), 1);
+  c.mudar(leg1(), 1);                                            // a companhia volta ao horário antigo, já vencido
   assert.equal(await verificarConexoes(c.ctx), 0);
 });
 

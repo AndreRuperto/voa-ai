@@ -92,3 +92,21 @@ test('"Me avisar" com o navegador mudo: salva, avisa e oferece ligar depois', as
   await expect(page.getByRole('button', { name: 'Ligar avisos' })).toBeVisible();
   expect(await page.evaluate(() => window.pedidos)).toBe(1);
 });
+
+test('Meus voos: conexão em risco com o primeiro voo sem novo horário', async ({ page }, info) => {
+  const a = voo();   // chega ao SDU só depois das 11:12
+  const b = (sai) => ({ ...voo({ fa_flight_id: 'GLO2-1', ident: 'GLO2', ident_iata: 'G32', estado: 'previsto', taxiando: false, atraso_min: 0, sem_novo_horario: null,
+    origem: a.destino, destino: lugar('CNF', 'SBCF', 'Confins', 'Belo Horizonte', -19.6244, -43.9719) }),
+  horarios: { saida_prevista: sai, saida_estimada: sai, chegada_prevista: '2026-12-26T16:30:00Z', chegada_estimada: '2026-12-26T16:30:00Z' } });
+  let sai = '2026-12-26T14:00:00Z';   // 11:00: antes do mais cedo que o primeiro pode chegar
+  await page.clock.setFixedTime(new Date('2026-12-26T13:31:00Z'));
+  await page.route('**/api/inscricoes', (r) => r.fulfill({ json: { inscricoes: [{ id: 'i1', apelido: null, voo: a }, { id: 'i2', apelido: null, voo: b(sai) }] } }));
+  await page.goto('/#meus-voos');
+  const linha = page.locator('.conexao');
+  await expect(linha).toHaveText('Pode perder a conexão em Rio de Janeiro: o voo está sem novo horário e chega só depois das 11:12');
+  await expect(linha).toHaveClass(/conexao--critico/);
+  await capturar(page, 'conexao-sem-horario', info);
+  sai = '2026-12-26T14:42:00Z';
+  await page.reload();
+  await expect(linha).toHaveText('Conexão apertada em Rio de Janeiro: no máximo 30 min para trocar de avião');
+});
