@@ -41,6 +41,8 @@
   <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
   <symbol id="i-mais" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
   <symbol id="i-painel" viewBox="0 0 24 24"><path d="M15.41 16.59 10.83 12l4.58-4.59L14 6l-6 6 6 6z"/></symbol>
+  <symbol id="i-instalar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3M10 18h4M17 5v7M14 9.5l3 3 3-3"/></symbol>
+  <symbol id="i-cheia" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8"/></symbol>
   <symbol id="i-lista"viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
   <!-- ícone do app (10): arco tracejado em céu chegando ao ponto aceso -->
@@ -72,6 +74,8 @@
 <p class="legenda estimada" id="legenda">Arraste o globo para girar. Posição do avião estimada pelos horários da companhia.</p>
 
 <main class="painel" id="painel">
+<!-- Só no celular com globo: arrasta ou toca para descer o painel e ver o globo em tela cheia. -->
+<button class="puxador" id="puxador" type="button" aria-expanded="true" aria-label="Ver o globo em tela cheia"><span class="puxador__barra"></span><span class="puxador__resumo" id="puxador-resumo"></span></button>
 
 <!-- ======================= INÍCIO ======================= -->
 <section class="tela" data-tela="inicio" aria-labelledby="t-inicio">
@@ -93,6 +97,7 @@
     <button class="botao" type="submit" id="acompanhar">Acompanhar voo</button>
   </form>
   <a class="botao botao--secundario" href="#rota"><svg aria-hidden="true"><use href="#i-aviao"/></svg>Não sabe o número? Buscar pela rota</a>
+  <button class="botao botao--secundario" type="button" data-instalar hidden><svg aria-hidden="true"><use href="#i-instalar"/></svg>Instalar no celular</button>
   <p class="privacidade">Sem cadastro e sem senha. Os dados do voo são apagados 7 dias depois do pouso.</p>
 </section>
 
@@ -144,7 +149,7 @@
 <section class="tela" data-tela="status" aria-labelledby="t-status">
   <div class="cabeca">
     <a class="voltar" href="#meus-voos"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Meus voos</a>
-    <button class="botao botao--icone recolher" type="button" data-recolher="sim" aria-label="Esconder detalhes e ver só o globo" hidden><svg aria-hidden="true"><use href="#i-painel"/></svg></button>
+    <button class="botao botao--icone recolher" type="button" data-recolher="sim" aria-label="Esconder detalhes e ver só o globo" hidden><svg class="so-desktop" aria-hidden="true"><use href="#i-painel"/></svg><svg class="so-celular" aria-hidden="true"><use href="#i-cheia"/></svg></button>
   </div>
   <div id="st-cabeca" class="cabeca-status"></div>
   <div id="st-corpo" style="display:contents"></div>
@@ -257,6 +262,7 @@
   <div id="meus-estado" aria-live="polite"></div>
   <ul class="lista-voos" id="lista-voos"></ul>
   <a class="botao botao--secundario" href="#inicio" id="outro-voo"><svg aria-hidden="true"><use href="#i-mais"/></svg>Acompanhar outro voo</a>
+  <button class="botao botao--secundario" type="button" data-instalar hidden><svg aria-hidden="true"><use href="#i-instalar"/></svg>Instalar no celular</button>
 </section>
 
 <!-- ======================= MAPA (admin) ======================= -->

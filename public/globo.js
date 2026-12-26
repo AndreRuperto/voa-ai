@@ -446,18 +446,29 @@ export function criarGlobo({ canvas, camadaRotulos, desktop, reduzir, aoArrastar
   controles.addEventListener('start', aoComecarArrasto);
 
   /* ---- painel do desktop empurra o centro do globo para a área livre à direita */
-  let deslocamento = 0, deslocAlvo = 0;
+  /* no celular com o globo em tela cheia, o centro anda na vertical: fica na faixa de cima com o painel aberto e
+     no meio da área livre com ele recolhido. Assim o globo desliza, em vez de pular, quando a tela muda de altura. */
+  let deslocamento = 0, deslocAlvo = 0, vertical = 0, verticalAlvo = 0, alturaAntes = 0;
+  const FOV = 32, TOPO = 64, EMBAIXO = 92 + 80;   // cabeçalho; ponta do painel + barra da câmera
   function medirDeslocamento() {
     const recolhido = document.body.hasAttribute('data-recolhido');
     deslocAlvo = desktop.matches && !recolhido ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--painel-l')) + 24) / 2 : 0;
+    const h = palco.clientHeight, cheio = !desktop.matches && document.body.hasAttribute('data-globo-cheio');
+    verticalAlvo = cheio ? h / 2 - (recolhido ? (TOPO + h - EMBAIXO) / 2 : innerHeight * .44 / 2) : 0;
   }
   function aplicarOffset() {
     const w = palco.clientWidth, h = palco.clientHeight; if (!w || !h) return;
-    camera.setViewOffset(w, h, -deslocamento, 0, w, h); camera.updateProjectionMatrix();
+    camera.setViewOffset(w, h, -deslocamento, vertical, w, h); camera.updateProjectionMatrix();
   }
   function ajustar() {
     const w = palco.clientWidth, h = palco.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; medirDeslocamento(); aplicarOffset();
+    if (desktop.matches) vertical = 0; else if (alturaAntes && h !== alturaAntes) vertical += (h - alturaAntes) / 2;
+    alturaAntes = h;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    // tela em pé: abre o ângulo para o globo caber na largura
+    camera.fov = w < h ? 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * h / w)) : FOV;
+    medirDeslocamento(); aplicarOffset();
+    renderer.render(cena, camera);   // setSize apaga o desenho: refaz já, para não piscar
   }
   new ResizeObserver(ajustar).observe(palco);
 
@@ -517,6 +528,7 @@ export function criarGlobo({ canvas, camadaRotulos, desktop, reduzir, aoArrastar
     const dt = Math.min(.1, (agora - (quadroAntes || agora)) / 1000); quadroAntes = agora;
     if (document.hidden || !palco.clientHeight) return;
     if (Math.abs(deslocAlvo - deslocamento) > .5) { deslocamento += (deslocAlvo - deslocamento) * (reduzir ? 1 : .12); aplicarOffset(); }
+    if (Math.abs(verticalAlvo - vertical) > .5) { vertical += (verticalAlvo - vertical) * (reduzir ? 1 : .16); aplicarOffset(); }
     passoVoo(agora);
     if (!voo) ctrl().update();
     if (camera.position.length() < 1.004) camera.position.setLength(1.004);   // de perto, não entra na Terra

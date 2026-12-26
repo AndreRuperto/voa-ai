@@ -4,6 +4,8 @@
 import { get, post, put, del, mensagemDe } from '/api.js';
 import { agruparViagens, conexao, momentoDaViagem } from '/viagens.js';
 import { comLimite, esperarPermissao, LIMITE_PUSH_MS } from '/avisos.js';
+import { prepararInstalacao } from '/instalar.js';
+import { criarPainelCelular } from '/painel-celular.js';
 import { SeletorPais } from '/seletor-pais.js';
 import { VERSAO_LUGARES } from '/paises.js';
 import { BuscaAeroporto } from '/seletor-aeroporto.js';
@@ -31,9 +33,11 @@ const toast = $('#toast');
 function avisar(msg, ms = 3600) { toast.textContent = msg; toast.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => toast.hidden = true, ms); }
 
 const folha = $('#folha');
+/** Sem `sim`, é só uma explicação com um botão para fechar. */
 function confirmar({ titulo, texto, sim, nao, perigo = true }) {
+  $('#folha-sim').hidden = !sim;
   $('#folha-titulo').textContent = titulo; $('#folha-texto').textContent = texto;
-  $('#folha-sim').textContent = sim; $('#folha-nao').textContent = nao;
+  $('#folha-sim').textContent = sim || ''; $('#folha-nao').textContent = nao;
   $('#folha-sim').style.background = perigo ? 'var(--c-cancelado)' : '';
   folha.returnValue = ''; folha.showModal();
   return new Promise(r => folha.addEventListener('close', () => r(folha.returnValue === 'sim'), { once: true }));
@@ -340,6 +344,10 @@ const iosSemInstalar = ehIOS && ehSafari && !instalado;
 const suportaPush = () => isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function mostrarCaixasIOS() { $$('[data-so-ios]').forEach(el => el.hidden = !iosSemInstalar); }
 
+prepararInstalacao({ botoes: $$('[data-instalar]'), instalado, ehIOS,
+  explicar: texto => confirmar({ titulo: 'Instalar o Voa Aí', texto, nao: 'Entendi', perigo: false }),
+  aoInstalar: () => avisar('Voa Aí instalado. Procure o ícone na tela inicial.', 5000) });
+
 let registroSW = null;
 function registrarSW() {
   if (!('serviceWorker' in navigator)) return Promise.resolve(null);
@@ -428,13 +436,16 @@ function obterGlobo() {
 const paraGlobo = (v, id = v.fa_flight_id) => ({ id, a: v.origem, b: v.destino, t: progresso(v), aeronave: v.aeronave,
   tipo: v.estado === 'cancelado' ? 'cancelado' : v.estado === 'desviado' ? 'opcao' : 'voo' });
 
+const painelVoo = criarPainelCelular({ painel: $('#painel'), puxador: $('#puxador'), barraCamera: $('.painel-globo'), desktop, reduzir, aoMudar: () => globo?.ajustar() });
+
 /** cfg: { voos:[entrada], foco, destaque, enquadrar, girar, hud:[[dt,dd,un,chegada]], globoCelular, rotulos, manterCamera } */
 async function cenaGlobo(cfg) {
   ultimaCena = cfg;
   const foco = !!cfg.foco;
   document.body.toggleAttribute('data-hud', !!cfg.hud);
   if (cfg.hud) preencherHud($('#hud'), cfg.hud);
-  $$('.recolher').forEach(b => b.hidden = !foco);
+  $$('.recolher').forEach(b => b.hidden = desktop.matches ? !foco : !cfg.globoCelular);
+  if (!cfg.globoCelular && !desktop.matches && painelVoo.recolhido()) painelVoo.abrirDireto();
   const precisa = desktop.matches || cfg.globoCelular;
   document.body.toggleAttribute('data-globo-celular', !!cfg.globoCelular && !!globo);
   if (!precisa) { document.body.removeAttribute('data-camera'); return; }
@@ -459,11 +470,10 @@ function marcarModo() { $$('[data-cam]').forEach(b => b.setAttribute('aria-press
 $$('[data-cam]').forEach(b => b.addEventListener('click', () => { modoCamera = b.dataset.cam; marcarModo(); globo?.modo(modoCamera); }));
 $$('[data-recolher]').forEach(b => b.addEventListener('click', () => {
   const recolher = b.dataset.recolher === 'sim';
-  document.body.toggleAttribute('data-recolhido', recolher);
-  globo?.ajustar();
-  $(recolher ? '.mostrar-painel' : '.tela.ativa [data-recolher]')?.focus();
+  painelVoo.trocar(recolher);
+  $(!recolher ? '.tela.ativa [data-recolher]' : desktop.matches ? '.mostrar-painel' : '#puxador')?.focus({ preventScroll: true });
 }));
-desktop.addEventListener('change', () => { globo?.ajustar(); if (ultimaCena) cenaGlobo({ ...ultimaCena }); pintarDicaGlobo(); });
+desktop.addEventListener('change', () => { painelVoo.abrirDireto(); if (ultimaCena) cenaGlobo({ ...ultimaCena }); pintarDicaGlobo(); });
 
 /** Globo das telas com vários voos (início, entrar, meus voos): todos os acompanhados. */
 function voosAcompanhados() {
@@ -755,6 +765,7 @@ function tituloStatus(v, insc) { return insc?.apelido ? insc.apelido : `Voo ${co
 
 function pintarCabecaStatus(v, insc) {
   pintar($('#st-cabeca'), `<div class="quem"><h1 id="t-status" tabindex="-1">${esc(tituloStatus(v, insc))}</h1><small>${esc(v.companhia || '')}</small></div>${placa(v)}`);
+  pintar($('#puxador-resumo'), placaMiniVoo(v));
 }
 function pintarCorpoStatus(v, insc) {
   const f = fusoDe(v), hud = hudDe(v), globoCelular = ['em_voo', 'atrasado'].includes(v.estado) && temCoordenadas(v);
@@ -1322,7 +1333,7 @@ function mostrar(focar = false) {
   pintarDias();
   $$('.tela').forEach(s => s.classList.toggle('ativa', s.dataset.tela === nome));
   document.body.dataset.tela = nome;
-  if (nome !== telaAtual) { document.body.removeAttribute('data-recolhido'); globo?.ajustar(); }
+  if (nome !== telaAtual) painelVoo.abrirDireto();
   if (nome !== 'status') { pararAtualizacao(); statusId = null; }
   telaAtual = nome;
   $('#painel').scrollTop = 0; scrollTo(0, 0);

@@ -304,7 +304,11 @@ a { color: inherit; }
 .limite { font-size: var(--fs-pp); color: var(--c-tinta-suave); }
 
 /* ============================================================ HUD E CÂMERA (só nas telas de voo) */
-.hud, .camera, .legenda, .mostrar-painel, .painel-globo { display: none; }
+.hud, .camera, .legenda, .mostrar-painel, .painel-globo, .puxador { display: none; }
+.puxador { flex-direction: column; align-items: center; gap: var(--e-3); width: 100%; height: 44px; margin: 0 0 calc(var(--e-2) * -1); padding: 10px 0 0;
+  border: 0; background: none; color: inherit; font: inherit; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.puxador__barra { width: 44px; height: 5px; border-radius: 999px; background: var(--c-linha-forte); flex: none; }
+.puxador__resumo { display: none; max-width: 100%; pointer-events: none; }
 body[data-hud] .hud { display: flex; }
 body[data-camera] .camera { display: grid; }
 /* Câmera e números do voo num bloco só (prancha "topo e câmera", caminho B): o topo fica só com a navegação. */
@@ -351,7 +355,16 @@ body[data-camera] .painel-globo, body[data-hud] .painel-globo { display: flex; }
   body[data-globo-celular] .camera button { font-size: .75rem; }
   .painel-globo .hud { display: none !important; }
   body[data-globo-celular] .hud-celular { display: flex; }
-  .recolher { display: none; }
+  .recolher .so-desktop { display: none; }
+  /* painel recolhido: o globo ocupa a tela toda e sobra só a ponta do painel, para puxar de volta */
+  body[data-globo-celular] .painel { --espiada: calc(92px + env(safe-area-inset-bottom)); padding-top: 0; }
+  body[data-globo-celular] .puxador { display: flex; }
+  body[data-globo-celular][data-globo-cheio] .palco { bottom: 0; height: auto; }
+  body[data-globo-celular][data-recolhido] .painel { position: fixed; left: 0; right: 0; bottom: calc(var(--espiada) - 100vh); height: 100vh; min-height: 0; margin: 0 auto; overflow: hidden; }
+  body[data-globo-celular][data-recolhido] .puxador { height: 84px; margin-bottom: calc(var(--e-5) + env(safe-area-inset-bottom)); }
+  body[data-globo-celular][data-recolhido] .puxador__resumo { display: flex; }
+  body[data-globo-celular][data-recolhido] .painel-globo { position: fixed; top: auto; bottom: calc(92px + env(safe-area-inset-bottom) + var(--e-3)); }
+  body[data-globo-celular][data-recolhido] .toast { bottom: calc(180px + env(safe-area-inset-bottom)); }
 }
 
 /* ------------------------------------------------------------
@@ -360,6 +373,7 @@ body[data-camera] .painel-globo, body[data-hud] .painel-globo { display: flex; }
    (docs/06-v2-3d.md, "Aproveitar a tela grande").
    ------------------------------------------------------------ */
 @media (min-width: 960px) {
+  .recolher .so-celular { display: none; }
   .topo { padding: 0 var(--e-6); min-height: 72px; background: linear-gradient(rgba(5, 9, 15, .75), transparent); }
   .painel { position: fixed; left: var(--e-5); top: 84px; bottom: var(--e-5); width: var(--painel-l); max-width: none; margin: 0;
     padding: var(--e-6) var(--e-6) var(--e-6); overflow-y: auto; overscroll-behavior: contain;
