@@ -1,5 +1,12 @@
 # Próximos passos
 
+## 27/12/2026: pendências da revisão de código de 18/12
+
+Conferidas lendo a branch principal em 27/12, sem rodar testes. As de impacto baixo não entram aqui.
+
+- [ ] CI não roda os testes e2e (`.github/workflows/testes.yml:22`). O workflow roda só npm test, sem os e2e. Esforço pequeno.
+- [ ] Service worker usa a url como tag e ignora a tag do servidor (`public/sw.js:39`). A tag continua sendo d.url e ignora a do servidor. Esforço pequeno.
+
 ## 26/12 — Globo em tela cheia no celular e instalação (PR 7, no ar desde 11:17)
 - Feito: o painel do voo desce até uma ponta (`public/painel-celular.js`) e o globo ocupa a tela; botão "Instalar no
   celular" no início e em Meus voos (`public/instalar.js`), com o passo a passo quando o navegador não oferece o pedido.
