@@ -47,6 +47,28 @@ export function normalizarIdent(ident) {
   return i;
 }
 
+/** Meia-noite de AAAA-MM-DD num fuso, em ms UTC. Fuso ausente ou inválido: o mais atrasado do mundo (UTC−12). */
+function meiaNoite(data, fuso) {
+  const utc = Date.parse(`${data}T00:00:00Z`);
+  let f;
+  try { f = new Intl.DateTimeFormat('en-US', { timeZone: fuso || 'Etc/GMT+12', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }); }
+  catch { return meiaNoite(data, null); }
+  const desvio = (t) => { const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, Number(x.value)])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - t; };
+  return utc - desvio(utc - desvio(utc));   // a segunda volta acerta o dia em que muda o horário de verão
+}
+
+/**
+ * A AeroAPI só mostra voos que saem em até 48 h. Se o dia pedido passa disso, "não achamos" pode ser só cedo demais.
+ * @param {string} data dia pedido
+ * @param {string|null} fuso fuso de quem busca (o do aeroporto não dá para saber antes de achar o voo)
+ * @returns {{ate: string, dia_todo_em: string}|null} até que saída dá para buscar agora, e quando o dia inteiro abre
+ */
+export function cedoDemais(data, agora, fuso = null) {
+  const amanha = diaIso(Date.parse(`${data}T00:00:00Z`) + DIA);
+  const ate = agora.getTime() + 2 * DIA, fimDoDia = meiaNoite(amanha, fuso);
+  return fimDoDia > ate ? { ate: new Date(ate).toISOString(), dia_todo_em: new Date(fimDoDia - 2 * DIA).toISOString() } : null;
+}
+
 const pareceIcao = (i) => /^[A-Z]{3}\d{1,4}[A-Z]?$/.test(i);
 
 function exigirChave(ctx) {
@@ -94,7 +116,7 @@ async function identIcao(ctx, ident, quem) {
 }
 
 /** GET /api/voos/buscar */
-export async function buscarPorIdent(ctx, { ident, data }, quem) {
+export async function buscarPorIdent(ctx, { ident, data, fuso = null }, quem) {
   const agora = ctx.agora();
   const i = normalizarIdent(ident);
   validarData(data, agora);
@@ -108,7 +130,10 @@ export async function buscarPorIdent(ctx, { ident, data }, quem) {
   const icao = await identIcao(ctx, i, quem);
   const brutos = await ctx.aeroapi.voosPorIdent(icao, { ...janela(data, agora), quem });
   const linhas = guardarVoos(ctx, brutos, data);
-  gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), CACHE_IDENT_MS, agora);
+  // Vazio porque é cedo: o cache não passa da hora em que dissemos para tentar de novo.
+  const cedo = linhas.length ? null : cedoDemais(data, agora, fuso);
+  const validade = cedo ? Math.min(CACHE_IDENT_MS, Date.parse(cedo.dia_todo_em) - agora.getTime()) : CACHE_IDENT_MS;
+  gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), validade, agora);
   return linhas.map((l) => vooDaLinha(l, agora));
 }
 

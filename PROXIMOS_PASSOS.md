@@ -1,5 +1,18 @@
 # Próximos passos
 
+## 29/12/2026: avisos confiáveis (branch `fix/avisos-confiaveis`, sem merge)
+
+- Feito: fila de entrega dos pushes com reenvio (`server/entregas.js`, migração 4), limite de 10 s na AeroAPI e no push,
+  `/saude` com a última rodada do agendador, reserva de 20% do teto duro para o agendador, "ainda é cedo" na busca e o
+  fim do "Indo para o portão" eterno.
+- Causa do G3 1010 (26/12): a FlightAware marcou "Arrived" e nunca mandou `actual_in`. Conferido no banco de produção.
+- Testes: `npm test` e `npx playwright test busca-cedo`.
+- [ ] Não publicar antes do voo real do André (30/12, 16h55); melhor fazer o merge só depois do pouso. O merge na `main` publica sozinho.
+- [ ] Ver um reenvio real chegar no celular (só testado com o serviço de push simulado)
+- [ ] A busca por rota e "Tem conexão em…?" ainda dizem "não achamos" quando é só cedo demais
+- [ ] Os avisos de gasto aos admins ainda não usam a fila: push que falha não é reenviado
+- [ ] Demonstração para recrutador (PR 2): esperando o ok do André no roteiro
+
 ## 27/12/2026: pendências da revisão de código de 18/12
 
 Conferidas lendo a branch principal em 27/12, sem rodar testes. As de impacto baixo não entram aqui.

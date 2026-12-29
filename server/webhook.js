@@ -38,8 +38,9 @@ export async function verificarAtraso(ctx, faFlightId) {
   if (atraso < ATRASO_MINIMO) return false;
   const ultimo = l.ultimo_atraso_avisado;
   if (ultimo != null && Math.abs(atraso - ultimo) < (voo.sem_novo_horario ? PASSO_SEM_HORARIO_MIN : PASSO_ATRASO_MIN)) return false;
-  ctx.db.prepare('UPDATE VOO SET ultimo_atraso_avisado = ? WHERE fa_flight_id = ?').run(atraso, faFlightId);
-  await notificarVoo(ctx, 'atraso', voo);
+  await notificarVoo(ctx, 'atraso', voo, {
+    marcar: () => ctx.db.prepare('UPDATE VOO SET ultimo_atraso_avisado = ? WHERE fa_flight_id = ?').run(atraso, faFlightId),
+  });
   return true;
 }
 
@@ -53,10 +54,12 @@ export async function avisarUmaVez(ctx, { chave, evento, faFlightId, eventoId = 
   if (ja) return false;
   const l = lerVoo(ctx.db, faFlightId);
   if (!l) return false;
-  if (eventoId != null) ctx.db.prepare('UPDATE EVENTO SET notificado = 1 WHERE id = ?').run(eventoId);
-  else ctx.db.prepare('INSERT INTO EVENTO (fa_flight_id, alert_id, event_code, chave, payload_json, recebido_em, notificado) VALUES (?, ?, ?, ?, ?, ?, 1)')
-    .run(faFlightId, l.alert_id, evento, chave, '{"origem":"agendador"}', ctx.agora().toISOString());
-  await notificarVoo(ctx, evento, vooDaLinha(l, ctx.agora()), { desvio });
+  const marcar = () => {
+    if (eventoId != null) ctx.db.prepare('UPDATE EVENTO SET notificado = 1 WHERE id = ?').run(eventoId);
+    else ctx.db.prepare('INSERT INTO EVENTO (fa_flight_id, alert_id, event_code, chave, payload_json, recebido_em, notificado) VALUES (?, ?, ?, ?, ?, ?, 1)')
+      .run(faFlightId, l.alert_id, evento, chave, '{"origem":"agendador"}', ctx.agora().toISOString());
+  };
+  await notificarVoo(ctx, evento, vooDaLinha(l, ctx.agora()), { desvio, chave, marcar });
   return true;
 }
 

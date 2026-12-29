@@ -153,6 +153,28 @@ const MIGRACOES = [
     em    TEXT NOT NULL
   );
   `,
+  `
+  -- Entrega de cada push, por aviso e inscrição (server/entregas.js). Só acrescenta: a versão anterior do código ignora.
+  CREATE TABLE ENTREGA (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    chave        TEXT NOT NULL,          -- o aviso: voo + evento + horário, ou conexão + nível
+    assunto      TEXT NOT NULL,          -- o que o aviso atualiza: o voo ou a conexão
+    ordem        INTEGER NOT NULL,       -- um aviso novo aposenta os pendentes de ordem menor ou igual
+    evento       TEXT NOT NULL,
+    fa_flight_id TEXT NOT NULL,
+    endpoint     TEXT NOT NULL,          -- a inscrição de push
+    payload      TEXT,                   -- apagado quando a entrega termina
+    estado       TEXT NOT NULL DEFAULT 'pendente', -- pendente | entregue | falhou | expirada | substituida | cancelada
+    tentativas   INTEGER NOT NULL DEFAULT 0,
+    proxima_em   TEXT NOT NULL,
+    validade     TEXT NOT NULL,
+    erro         TEXT,
+    criado_em    TEXT NOT NULL,
+    UNIQUE (chave, endpoint)
+  );
+  CREATE INDEX entrega_pendente ON ENTREGA(estado, proxima_em);
+  CREATE INDEX entrega_voo ON ENTREGA(fa_flight_id);
+  `,
 ];
 
 /**

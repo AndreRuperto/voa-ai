@@ -71,7 +71,7 @@ export function aeroapiFalsa(rotas = {}) {
 }
 
 /** Sobe o app numa porta livre. */
-export async function subir({ fetch, agora, enviarPush, verificarGoogle } = {}) {
+export async function subir({ fetch, agora, enviarPush, verificarGoogle, db = abrirBanco(':memory:'), ...resto } = {}) {
   const pasta = mkdtempSync(join(tmpdir(), '.voa-ai-teste-'));
   mkdirSync(join(pasta, 'admin'));
   writeFileSync(join(pasta, 'index.html'), '<!doctype html><title>Voa Aí</title>');
@@ -79,7 +79,6 @@ export async function subir({ fetch, agora, enviarPush, verificarGoogle } = {}) 
   writeFileSync(join(pasta, 'app.js'), 'export {};');
   const pushes = [];
   const relogio = { atual: agora || new Date('2026-11-14T12:00:00Z') };
-  const db = abrirBanco(':memory:');
   const ctx = criarContexto({
     db,
     fetch,
@@ -88,6 +87,7 @@ export async function subir({ fetch, agora, enviarPush, verificarGoogle } = {}) 
     enviarPush: enviarPush || (async (sub, payload) => { pushes.push({ endpoint: sub.endpoint, ...JSON.parse(payload) }); }),
     verificarGoogle: verificarGoogle || (async (t) => JSON.parse(Buffer.from(t, 'base64url').toString())),
     pastaPublica: pasta,
+    ...resto,
   });
   const servidor = createServer(criarApp(ctx));
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));

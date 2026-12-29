@@ -500,7 +500,7 @@ async function pintarLimites() {
 }
 
 /* ---------- avisos de gasto (push nos aparelhos dos admins) */
-const NOME_MARCO = { 50: '50% do crédito', 80: '80% do crédito', teto: 'Teto do mês: busca por rota pausada', duro: 'Teto duro: buscas paradas' };
+const NOME_MARCO = { 50: '50% do crédito', 80: '80% do crédito', teto: 'Teto do mês: busca por rota pausada', busca: 'Teto da busca: só o agendador continua', duro: 'Teto duro: buscas e avisos parados' };
 const suportaPush = () => isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function chaveVapid(b64) {
   const p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));

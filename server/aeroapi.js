@@ -1,6 +1,6 @@
 // Cliente da FlightAware AeroAPI v4. Ver docs/04-integracao-aeroapi.md.
 // Toda chamada é registrada em CHAMADA_API com o preço da tabela, para o painel de admin.
-import { tetoDuroAtingido } from './limites.js';
+import { tetoAtingido } from './limites.js';
 
 export const BASE_AEROAPI = 'https://aeroapi.flightaware.com/aeroapi';
 
@@ -33,7 +33,13 @@ export class ErroAeroapi extends Error {
   }
 }
 
-export const MENSAGEM_TETO_DURO = 'A busca de voos está pausada até o mês que vem: o limite de gasto do serviço foi atingido. Os voos que você já acompanha continuam avisando.';
+/** A busca parou, mas o agendador ainda tem a reserva dele. */
+export const MENSAGEM_TETO_BUSCA = 'A busca de voos está pausada até o mês que vem: o limite de gasto do serviço foi atingido. Os avisos dos voos que você já acompanha continuam, enquanto durar a reserva guardada para eles.';
+/** Acabou tudo, inclusive a reserva. */
+export const MENSAGEM_TETO_DURO = 'O serviço de voos está pausado até o mês que vem: o limite de gasto foi atingido. Os avisos dos voos que você já acompanha também podem parar; confira direto com a companhia.';
+
+/** Tempo máximo de cada consulta. Depois dele também não começa nova tentativa: o agendador volta no minuto seguinte. */
+const LIMITE_MS = 10_000;
 
 /**
  * Resposta da AeroAPI quando o plano não inclui o recurso. O Personal não tem alertas nem `/canonical`
@@ -81,7 +87,8 @@ export function registrarChamada(db, { tipo, endpoint, paginas = 1, status = nul
  * @param {(ms:number)=>Promise<void>} [op.esperar]
  * @param {number} [op.tentativas] novas tentativas em 429/5xx/rede
  * @param {() => Date} [op.agora]
- * @param {() => boolean} [op.bloqueado] true quando o teto duro do mês foi atingido (padrão: lê CONFIG e CHAMADA_API)
+ * @param {(quem?: string) => null|'busca'|'duro'} [op.teto] teto de gasto atingido para quem pede (padrão: lê CONFIG e CHAMADA_API)
+ * @param {number} [op.limiteMs] tempo máximo de cada consulta
  */
 export function criarAeroapi({
   db,
@@ -91,7 +98,8 @@ export function criarAeroapi({
   esperar = (ms) => new Promise((r) => setTimeout(r, ms)),
   tentativas = 3,
   agora = () => new Date(),
-  bloqueado = () => tetoDuroAtingido(db, agora()),
+  teto = (quem) => tetoAtingido(db, agora(), quem),
+  limiteMs = LIMITE_MS,
   permitido = criarPermissaoPaga(db),
 } = {}) {
   const temChave = () => Boolean(chave());
@@ -113,37 +121,43 @@ export function criarAeroapi({
   async function chamar(metodo, caminho, op) {
     const k = chave();
     if (!k) throw new ErroAeroapi('aeroapi_sem_chave', MENSAGEM_SEM_CHAVE);
-    // Teto duro: nada pago sai daqui. Apagar alerta continua (é de graça e evita novas entregas cobradas).
-    if (!(metodo === 'DELETE' && op.tipo === 'alerts') && bloqueado()) {
-      throw new ErroAeroapi('teto_duro', MENSAGEM_TETO_DURO);
-    }
+    // Teto de gasto: nada pago sai daqui; a busca para antes do agendador. Apagar alerta continua (é de graça e evita
+    // novas entregas cobradas).
+    const atingido = metodo === 'DELETE' && op.tipo === 'alerts' ? null : teto(op.quem);
+    if (atingido) throw new ErroAeroapi('teto_duro', atingido === 'busca' ? MENSAGEM_TETO_BUSCA : MENSAGEM_TETO_DURO);
     // Só convidados geram consulta paga (apagar alerta continua liberado: é de graça).
     if (metodo !== 'DELETE' && !permitido(op.quem)) throw new ErroAeroapi('so_convidados', MENSAGEM_SO_CONVIDADOS);
     const url = new URL(base + caminho);
     for (const [n, v] of Object.entries(op.query || {})) if (v != null) url.searchParams.set(n, String(v));
     const endpoint = `${metodo} ${op.endpoint}`;
 
+    const inicio = performance.now();
+    const daTempo = (espera) => performance.now() - inicio + espera < limiteMs;
     let ultimoErro = null;
     for (let t = 0; t <= tentativas; t++) {
-      let r;
+      let r, texto;
       try {
         r = await buscar(url, {
           method: metodo,
           headers: { 'x-apikey': k, accept: 'application/json', ...(op.corpo ? { 'content-type': 'application/json' } : {}) },
           body: op.corpo ? JSON.stringify(op.corpo) : undefined,
+          signal: AbortSignal.timeout(limiteMs),
         });
+        texto = await r.text();   // dentro do limite também: o corpo pode travar depois do cabeçalho
       } catch (e) {
-        ultimoErro = new ErroAeroapi('aeroapi_falhou', `Falha de rede na AeroAPI: ${e.message}`);
-        if (t < tentativas) { await esperar(1000 * 2 ** t); continue; }
+        ultimoErro = new ErroAeroapi('aeroapi_falhou', e.name === 'TimeoutError' ? `A AeroAPI não respondeu em ${limiteMs / 1000} s.` : `Falha de rede na AeroAPI: ${e.message}`);
+        ultimoErro.semResposta = true;
+        const espera = 1000 * 2 ** t;
+        if (t < tentativas && daTempo(espera)) { await esperar(espera); continue; }
         throw ultimoErro;
       }
-      const texto = await r.text();
       let json = null;
       try { json = texto ? JSON.parse(texto) : null; } catch { /* corpo não JSON */ }
       const repetir = r.status === 429 || r.status >= 500;
-      if (repetir && t < tentativas) {
-        const ra = Number(r.headers.get('retry-after'));
-        await esperar(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 1000 * 2 ** t);
+      const ra = Number(r.headers.get('retry-after'));
+      const espera = Number.isFinite(ra) && ra > 0 ? ra * 1000 : 1000 * 2 ** t;
+      if (repetir && t < tentativas && daTempo(espera)) {
+        await esperar(espera);
         continue;
       }
       const paginas = Math.max(1, Number(json?.num_pages) || 1);

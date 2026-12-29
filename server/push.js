@@ -1,12 +1,17 @@
 // Web Push (VAPID). Inscrições mortas (404/410) são removidas.
+import { Agent } from 'node:https';
 import * as webpush from 'web-push';
 import { montarMensagem } from './mensagens.js';
+import { gravarEEnviar } from './entregas.js';
+
+/** Tempo máximo de um envio. */
+const LIMITE_ENVIO_MS = 10_000;
 
 /**
  * Envio real pelo web-push. Sem chaves VAPID, só registra no log.
- * @returns {(sub: {endpoint:string, keys:{p256dh:string, auth:string}}, payload: string) => Promise<void>}
+ * @returns {(sub: {endpoint:string, keys:{p256dh:string, auth:string}}, payload: string) => Promise<void|false>} false: push desligado
  */
-export function criarEnvioWebPush() {
+export function criarEnvioWebPush({ limiteMs = LIMITE_ENVIO_MS } = {}) {
   let configurado = null;
   return async (sub, payload) => {
     if (configurado === null) {
@@ -15,8 +20,17 @@ export function criarEnvioWebPush() {
       if (configurado) webpush.setVapidDetails(contato || 'mailto:admin@voa-ai.invalid', pub, priv);
       else console.warn('[push] VAPID_PUBLICA/VAPID_PRIVADA vazias: pushes não serão enviados.');
     }
-    if (!configurado) return;
-    await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' });
+    if (!configurado) return false;
+    // O `timeout` do web-push só conta conexão parada. O agente próprio corta o envio de verdade no limite:
+    // sem isso, ele poderia chegar depois de o agendador já ter reenviado.
+    const agent = new Agent();
+    const corte = setTimeout(() => agent.destroy(), limiteMs);
+    try {
+      await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high', agent });
+    } finally {
+      clearTimeout(corte);
+      agent.destroy();
+    }
   };
 }
 
@@ -74,31 +88,22 @@ export function removerEndpoint(db, endpoint) {
 }
 
 /**
- * Envia o aviso de um evento a todos os inscritos no voo.
+ * Grava e envia o aviso de um evento a todos os inscritos no voo. O que falhar fica na fila (server/entregas.js).
  * Payload JSON: {titulo, corpo, url, tag, evento, fa_flight_id}.
  * @param {object} ctx {db, enviarPush, agora}
  * @param {string} evento event_code ou "atraso"
  * @param {object} voo objeto Voo do contrato
- * @param {{desvio?: object|null}} [op]
- * @returns {Promise<number>} quantos pushes foram aceitos
+ * @param {{desvio?: object|null, chave?: string, marcar?: () => void}} [op]
+ *   `chave`: identifica o aviso dentro do voo; `marcar`: registra o evento como avisado, na mesma transação
+ * @returns {Promise<number>} quantos pushes foram aceitos agora
  */
-export async function notificarVoo(ctx, evento, voo, op = {}) {
-  let enviados = 0;
-  for (const d of destinatarios(ctx.db, voo.fa_flight_id)) {
-    const m = montarMensagem(evento, voo, { apelido: d.apelido, agora: ctx.agora(), desvio: op.desvio });
-    if (!m) return 0;
-    const payload = JSON.stringify({
-      titulo: m.titulo, corpo: m.corpo,
-      url: `/v/${encodeURIComponent(voo.fa_flight_id)}`,
-      tag: `${voo.fa_flight_id}:${evento}`, evento, fa_flight_id: voo.fa_flight_id,
-    });
-    try {
-      await ctx.enviarPush(d.sub, payload);
-      enviados++;
-    } catch (e) {
-      if (e?.statusCode === 404 || e?.statusCode === 410) removerEndpoint(ctx.db, d.sub.endpoint);
-      else console.warn(`[push] falhou (${e?.statusCode || e?.message})`);
-    }
+export async function notificarVoo(ctx, evento, voo, { desvio = null, chave = `${evento}|${ctx.agora().toISOString()}`, marcar = () => {} } = {}) {
+  const fa = voo.fa_flight_id;
+  const itens = [];
+  for (const d of destinatarios(ctx.db, fa)) {
+    const m = montarMensagem(evento, voo, { apelido: d.apelido, agora: ctx.agora(), desvio });
+    if (!m) break;
+    itens.push({ endpoint: d.sub.endpoint, payload: { titulo: m.titulo, corpo: m.corpo, url: `/v/${encodeURIComponent(fa)}`, tag: `${fa}:${evento}`, evento, fa_flight_id: fa } });
   }
-  return enviados;
+  return gravarEEnviar(ctx, marcar, { chave: `${fa}:${chave}`, assunto: fa, evento, fa, itens });
 }
