@@ -102,3 +102,16 @@ test('voo longo: avisa "chegando" uma vez, 40 min antes do pouso, sem alerta no 
     assert.equal(corpos().length, 1);
   });
 });
+
+// O mesmo voo, depois: pousou às 11:15 e a FlightAware marcou "Arrived" sem nunca mandar a hora do portão (actual_in),
+// nas 7 consultas dos 90 min seguintes. A tela ficou em "Indo para o portão" para sempre.
+test('pousou e a hora do portão não vem: depois de 30 min, para de dizer que está indo para o portão', () => {
+  const pousou = { actual_off: '2026-12-26T13:36:28Z', estimated_on: '2026-12-26T14:15:36Z', actual_on: '2026-12-26T14:15:36Z', estimated_in: '2026-12-26T14:26:28Z', status: 'Arrived / Delayed' };
+  assert.equal(mapear(pousou, '2026-12-26T14:50:00Z').sem_hora_do_portao, false, 'ainda pode estar taxiando');
+  const v = mapear(pousou, '2026-12-26T14:57:00Z');
+  assert.equal(v.sem_hora_do_portao, true);
+  assert.equal(v.estado, 'pousou', 'não inventa a chegada');
+  assert.equal(mapear({ ...pousou, actual_in: '2026-12-26T14:27:00Z' }, '2026-12-26T18:00:00Z').sem_hora_do_portao, false);
+  assert.equal(mapear({ ...pousou, estimated_in: '2026-12-26T13:20:00Z' }, '2026-12-26T14:40:00Z').sem_hora_do_portao, false, 'estimativa velha: conta do pouso');
+  assert.equal(mapear({}, '2026-12-26T18:00:00Z').sem_hora_do_portao, false);
+});

@@ -10,6 +10,7 @@ import { verificarAtraso, avisarUmaVez, marcarAvisado, chaveEvento } from './web
 import { decolagemJaAvisaChegada, minutosAtePousar } from './mensagens.js';
 import { verificarGasto } from './avisosgasto.js';
 import { verificarConexoes } from './conexoes.js';
+import { reenviarPendentes } from './entregas.js';
 
 const MIN = 60_000;
 const MARCOS_ANTES = [{ nome: '3h', min: 180 }, { nome: '1h', min: 60 }, { nome: '15m', min: 15 }];
@@ -17,6 +18,8 @@ const MARCOS_ANTES = [{ nome: '3h', min: 180 }, { nome: '1h', min: 60 }, { nome:
 export const CHEGANDO_MIN = 40;
 /** Taxiando, pode decolar a qualquer minuto: consulta a cada 10 min por até 4 h depois da decolagem estimada. */
 const TAXI_MAX_MIN = 4 * 60;
+/** Quantos voos o ciclo trata ao mesmo tempo. */
+const VOOS_JUNTOS = 5;
 const ms = (iso) => (iso ? Date.parse(iso) : NaN);
 
 /** Consulta o voo na AeroAPI e grava. */
@@ -104,6 +107,19 @@ function marcar(db, fa, feitos) {
   db.prepare('UPDATE VOO SET checagens = ? WHERE fa_flight_id = ?').run(JSON.stringify(feitos), fa);
 }
 
+/** Consulta de uma checagem única (marcos e rede). Sem resposta da AeroAPI, desmarca: ela não aconteceu nem foi cobrada. */
+async function checar(ctx, fa, feitos, nomes) {
+  marcar(ctx.db, fa, [...feitos, ...nomes]);
+  try {
+    const f = await atualizar(ctx, fa);
+    feitos.push(...nomes);
+    return f;
+  } catch (e) {
+    if (e.semResposta) marcar(ctx.db, fa, feitos);
+    throw e;
+  }
+}
+
 /** Uma rodada do agendador. Exportada para testes e para rodar à mão. */
 export async function rodarCiclo(ctx) {
   const db = ctx.db;
@@ -112,13 +128,16 @@ export async function rodarCiclo(ctx) {
   const temChave = ctx.aeroapi.temChave();
   const cfg = lerConfig(db);
 
-  // 0. Gasto do mês: avisa os admins a 50% e 80% do crédito, no teto mensal e no teto duro.
+  // Primeiro o que já devia ter chegado: avisos que falharam ou ficaram para trás num reinício.
+  try { await reenviarPendentes(ctx); } catch (e) { console.warn(`[agendador] entregas: ${e.message}`); }
+
+  // 0. Gasto do mês: avisa os admins a 50% e 80% do crédito, no teto mensal, no da busca e no teto duro.
   try { await verificarGasto(ctx); } catch (e) { console.warn(`[agendador] avisos de gasto: ${e.message}`); }
 
   // Voos com alguém inscrito e ainda não terminados.
   const voos = db.prepare(`SELECT DISTINCT v.fa_flight_id FROM VOO v JOIN INSCRICAO i ON i.fa_flight_id = v.fa_flight_id
                            WHERE v.cancelado = 0 AND v.actual_in IS NULL`).all();
-  for (const { fa_flight_id: fa } of voos) {
+  const umVoo = async (fa) => {
     try {
       const l = lerVoo(db, fa);
       const d = l.dados;
@@ -129,9 +148,7 @@ export async function rodarCiclo(ctx) {
       if (temChave && !d.actual_off && Number.isFinite(saida) && t < saida + 30 * MIN) {
         const vencidos = MARCOS_ANTES.filter((m) => t >= saida - m.min * MIN && !feitos.includes(m.nome));
         if (vencidos.length) {
-          for (const m of vencidos) feitos.push(m.nome);
-          marcar(db, fa, feitos);
-          await atualizar(ctx, fa);
+          await checar(ctx, fa, feitos, vencidos.map((m) => m.nome));
           if (l.alert_id) await verificarAtraso(ctx, fa);
           else await avisarPendentes(ctx, fa, { modoEconomico: cfg.modo_economico });
         }
@@ -150,9 +167,7 @@ export async function rodarCiclo(ctx) {
       // 2. Rede de segurança: 30 min depois da chegada estimada, se o pouso não chegou pelo webhook.
       const fim = ms(chegada(d).estimada);
       if (temChave && !d.actual_on && !feitos.includes('rede') && Number.isFinite(fim) && t >= fim + 30 * MIN) {
-        feitos.push('rede');
-        marcar(db, fa, feitos);
-        const f = await atualizar(ctx, fa);
+        const f = await checar(ctx, fa, feitos, ['rede']);
         const nova = lerVoo(db, fa);
         if (f && nova.dados.actual_on) {
           await avisarUmaVez(ctx, { chave: chaveEvento(nova.alert_id, 'on', nova.dados), evento: 'on', faFlightId: fa });
@@ -163,7 +178,9 @@ export async function rodarCiclo(ctx) {
     } catch (e) {
       console.warn(`[agendador] ${fa}: ${e.message}`);
     }
-  }
+  };
+  // Em grupos: um voo que não responde custa um limite de tempo ao grupo, não um por voo.
+  for (let i = 0; i < voos.length; i += VOOS_JUNTOS) await Promise.all(voos.slice(i, i + VOOS_JUNTOS).map((v) => umVoo(v.fa_flight_id)));
 
   // 1c. Sem alerta: a página do voo (ou outra busca) pode gravar o cancelamento ou a chegada ao portão antes do
   // agendador, e o voo sai da lista acima. Avisa o que ficou pendente (sem custo na AeroAPI; a deduplicação evita
@@ -197,6 +214,7 @@ export async function rodarCiclo(ctx) {
                              AND COALESCE(actual_in, actual_on, estimated_in, scheduled_in, scheduled_out) < ?`).all(corte);
   for (const { fa_flight_id: fa } of velhos) {
     db.prepare('DELETE FROM EVENTO WHERE fa_flight_id = ?').run(fa);
+    db.prepare('DELETE FROM ENTREGA WHERE fa_flight_id = ?').run(fa);
     db.prepare('DELETE FROM INSCRICAO WHERE fa_flight_id = ?').run(fa);
     db.prepare('DELETE FROM VOO WHERE fa_flight_id = ?').run(fa);
   }
@@ -206,6 +224,8 @@ export async function rodarCiclo(ctx) {
   db.prepare('DELETE FROM SESSAO WHERE expira_em < ?').run(agora.toISOString());
   db.prepare('DELETE FROM CACHE WHERE expira_em < ?').run(agora.toISOString());
   db.prepare('DELETE FROM AVISO_CONEXAO WHERE em < ?').run(corte);
+  db.prepare('DELETE FROM ENTREGA WHERE criado_em < ?').run(corte);
+  ctx.ultimoCiclo = ctx.agora();
   return { voos: voos.length, apagados: velhos.length };
 }
 

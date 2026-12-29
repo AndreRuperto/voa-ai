@@ -17,8 +17,10 @@
 | Lugares | Lista estática de países e aeroportos em `server/dados/aeroportos.json` (OurAirports, domínio público), só aeroportos `large_airport`/`medium_airport` com código IATA e serviço regular. Campos: `iata`, `icao`, `nome`, `cidade`, `pais` (código ISO), `lat`, `lon`, `fuso` |
 | Horários | A API devolve ISO 8601 em UTC. O front formata no fuso do aeroporto de **destino** (`destino.fuso`) e diz isso na tela ("Horários de Guarulhos") |
 | Limite por IP | Na memória, janela fixa: **consultas** (`GET /api/voos/buscar`, `GET /api/voos/:id`, `GET /api/rotas/buscar`, `POST /api/inscricoes`) 40 a cada 10 min (`limite_ip_consultas` no admin); `POST /api/sessao` 20 a cada 10 min; o resto de `/api/*` 240 por minuto. Admin e webhook ficam de fora. O IP vem de `X-Real-IP` no Railway (ou do cabeçalho em `CABECALHO_IP`); fora disso, do IP da conexão |
-| Teto duro | `teto_duro_usd` (padrão 2 × teto do mês). Passou dele, o servidor não faz chamada paga à AeroAPI até o mês virar (`503 teto_duro`); apagar alerta continua |
-| Avisos de gasto | O agendador confere o gasto a cada minuto e manda push aos aparelhos dos admins a 50% e 80% do crédito, no teto do mês e no teto duro. Uma vez por marco e por mês (tabela `AVISO_GASTO`); se vários marcos passam juntos, só o mais alto manda push. E-mail ainda não |
+| Teto duro | `teto_duro_usd` (padrão 2 × teto do mês). Passou dele, o servidor não faz chamada paga à AeroAPI até o mês virar (`503 teto_duro`), nem para o agendador; apagar alerta continua. Os últimos 20% (`RESERVA_AGENDADOR`) são só do agendador: a busca para a 80% do teto duro, também com `503 teto_duro`, e os voos acompanhados seguem com aviso |
+| Tempo limite | 10 s por consulta à AeroAPI e por push. Depois de 10 s também não começa nova tentativa; o agendador volta no ciclo seguinte |
+| Entrega dos avisos | Cada aviso vira uma linha por inscrição em `ENTREGA`, na mesma transação que marca o evento como avisado (`server/entregas.js`). 429, 5xx e erro de rede são reenviados pelo agendador (1, 2, 4, 8 e 15 min, ou o `Retry-After`) até a validade: 30 min para "está chegando" e saída do portão, 1 h para decolagem, atraso, portão e conexão, 2 h para pouso, 6 h para cancelado e desviado. 404/410 apaga a inscrição. Um aviso novo aposenta os anteriores do mesmo voo que ainda não saíram |
+| Avisos de gasto | O agendador confere o gasto a cada minuto e manda push aos aparelhos dos admins a 50% e 80% do crédito, no teto do mês, no teto da busca (80% do teto duro) e no teto duro. Uma vez por marco e por mês (tabela `AVISO_GASTO`); se vários marcos passam juntos, só o mais alto manda push. E-mail ainda não |
 | Posição no globo | Sem `/track` na v1: o front estima a posição pela fração do tempo de voo (`actual_off` → `estimated_on`) ao longo do grande círculo, e a legenda diz que é estimada |
 | Viagem com conexão | Deduzida no front (`public/viagens.js`), sem mudança na API: o voo B continua o A quando sai do aeroporto onde A chega, até 24 h depois, e os dois têm o mesmo apelido (ou um deles está sem apelido). Conexão **apertada** abaixo de 45 min de portão a portão; **pode perder** quando a chegada estimada de A passa da saída de B. Se A está atrasado sem novo horário, vale `sem_novo_horario.chegada_minima`, e o texto diz "no máximo" e "só depois das". Se B também está no chão sem novo horário, a conexão fica **indefinida**: a tela diz que não dá para saber e nenhum push sai até B ter hora. O agendador (`server/conexoes.js`) faz a mesma dedução por pessoa (conta ou aparelho) e manda push aos aparelhos de quem acompanha o trecho B quando a conexão fica pior que a planejada; avisa de novo se piorar e uma vez se voltar ao planejado (tabela `AVISO_CONEXAO`) |
 
@@ -33,7 +35,7 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
 | `limite` | 429 | Limite de voos ativos ou de buscas por rota |
 | `pausado` | 503 | Busca por rota pausada no admin ou teto mensal atingido |
 | `muitos_pedidos` | 429 | Passou do limite de pedidos por IP (vem com `Retry-After` em segundos) |
-| `teto_duro` | 503 | O gasto do mês chegou ao teto duro: nenhuma chamada paga à AeroAPI até o mês virar |
+| `teto_duro` | 503 | O gasto do mês chegou ao teto da busca ou ao teto duro. A `mensagem` diz se os avisos continuam |
 | `aeroapi_sem_chave` | 503 | `AEROAPI_KEY` vazia |
 | `aeroapi_falhou` | 502 | A AeroAPI respondeu erro depois das novas tentativas |
 
@@ -54,6 +56,7 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
   },
   "estado": "previsto | no_portao | em_voo | pousou | no_portao_destino | atrasado | cancelado | desviado",
   "taxiando": false,
+  "sem_hora_do_portao": false,
   "atraso_min": 0,
   "sem_novo_horario": null,
   "progresso": 0.62,
@@ -63,6 +66,7 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
 
 - `estado` é calculado no servidor a partir dos horários reais e de `cancelled`/`diverted`. `atrasado` vale enquanto não decolou e `saida_estimada - saida_prevista >= 15 min`.
 - `taxiando` é verdadeiro com saída do portão registrada e sem decolagem. O `estado` continua `no_portao` ou `atrasado`.
+- `sem_hora_do_portao` é verdadeiro quando o voo pousou e, 30 min depois da chegada estimada, a FlightAware ainda não mandou a hora do portão (às vezes não manda nunca). A tela deixa de dizer "Indo para o portão".
 - `atraso_min` é a diferença da chegada (estimada − prevista), arredondada, nunca negativa. Com `sem_novo_horario`, conta até o último dado.
 - `sem_novo_horario` é `{ saida_minima, pouso_minimo, chegada_minima }` (`saida_minima` é `null` depois que o voo sai do portão) quando a decolagem (ou o pouso, já no ar) estimada venceu há 15 min ou mais e a companhia não mandou outra. São o mais cedo que dá para pousar e chegar ao portão, contando de `atualizado_em`. Nos outros casos, `null`.
 - `progresso` (0 a 1) só existe em `em_voo`; nos outros estados vale 0 (antes) ou 1 (depois).
@@ -74,13 +78,13 @@ Todo erro é JSON `{"erro": "<codigo>", "mensagem": "<texto em PT-BR para mostra
 
 | Método | Rota | Resposta |
 |---|---|---|
-| `GET` | `/saude` | `{"ok":true}` |
+| `GET` | `/saude` | `{"ok":true,"ultimo_ciclo":"…Z"}`: a última rodada completa do agendador (`null` logo depois de subir). `503` com `"ok":false` se passar de 5 min sem uma |
 | `GET` | `/api/config` | `{"google_client_id","vapid_publica","aeroapi":true/false,"limites":{…}}` |
 | `GET` | `/api/eu` | `{"conta": null | {"nome","email","foto","admin":bool}, "limites": {"voos":5,"buscas_rota":3}, "uso": {"voos":2,"buscas_rota_hoje":1}}` |
 | `POST` | `/api/sessao` | Corpo `{"credential"}` (ID token do Google). Cria a sessão e leva as inscrições do aparelho para a conta. Resposta igual a `/api/eu` |
 | `DELETE` | `/api/sessao` | Sai. `204` |
 | `DELETE` | `/api/eu` | Apaga a conta. `204` |
-| `GET` | `/api/voos/buscar?ident=TP103&data=2026-11-14` | `{"voos":[Voo…]}`. `data` entre hoje e +2 dias (R4). IATA vira ICAO por `/canonical` (R6). Cache de 10 min por `ident+data` |
+| `GET` | `/api/voos/buscar?ident=TP103&data=2026-11-14&fuso=America/Sao_Paulo` | `{"voos":[Voo…]}`. A AeroAPI só mostra saídas em até 48 h: lista vazia num dia que passa disso traz também `"cedo":{"ate","dia_todo_em"}` (até que saída dá para buscar agora, e quando o dia inteiro abre no `fuso` de quem busca). `data` entre hoje e +2 dias (R4). IATA vira ICAO por `/canonical` (R6). Cache de 10 min por `ident+data` |
 | `GET` | `/api/voos/:fa_flight_id` | `Voo` (do banco; se tiver mais de 15 min e o voo não terminou, atualiza na AeroAPI antes) |
 | `PUT` | `/api/aparelho/push` | Corpo `{"push":PushSubscription}`. Liga o push do aparelho sem voo (o painel usa para os avisos de gasto). `204` |
 | `GET` | `/api/inscricoes` | `{"inscricoes":[{"id","apelido","criado_em","voo":Voo}]}` do aparelho ou da conta |

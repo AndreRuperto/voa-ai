@@ -1,8 +1,8 @@
 // Avisos de gasto para os admins (docs/12-contas-admin-rotas.md, "Alertas do admin").
-// Marcos do mês: 50% e 80% do crédito, teto mensal (a busca por rota pausa) e teto duro (o servidor
-// para de fazer chamadas pagas). Cada marco avisa uma vez por mês, por push nos aparelhos dos admins.
+// Marcos do mês: 50% e 80% do crédito, teto mensal (a busca por rota pausa), teto da busca (só o agendador
+// continua, com a reserva) e teto duro (o servidor para de fazer chamadas pagas). Cada marco avisa uma vez por mês, por push nos aparelhos dos admins.
 // E-mail ainda não: precisa de um serviço de envio e de uma chave (ver PROXIMOS_PASSOS.md).
-import { lerConfig, gastoDoMes, creditoMensal } from './limites.js';
+import { lerConfig, gastoDoMes, creditoMensal, tetoDaBusca } from './limites.js';
 import { ehAdmin } from './contas.js';
 import { removerEndpoint } from './push.js';
 
@@ -17,6 +17,7 @@ export function marcos(db) {
     { marco: '50', usd: credito * 0.5 },
     { marco: '80', usd: credito * 0.8 },
     { marco: 'teto', usd: c.teto_mensal_usd },
+    { marco: 'busca', usd: tetoDaBusca(c) },
     { marco: 'duro', usd: c.teto_duro_usd },
   ];
 }
@@ -29,7 +30,8 @@ export function mensagemGasto(marco, { gasto, credito, mes }) {
     case '50': return { titulo: 'Metade do crédito da AeroAPI usada', corpo: `${base} Veja no painel o que está gastando mais.` };
     case '80': return { titulo: '80% do crédito da AeroAPI usado', corpo: `${base} Se precisar, pause a busca por rota ou ligue o modo econômico.` };
     case 'teto': return { titulo: 'Busca por rota pausada', corpo: `${base} O teto do mês foi atingido. Acompanhar por número continua.` };
-    case 'duro': return { titulo: 'Buscas de voo paradas', corpo: `${base} O teto duro foi atingido: nenhuma busca nova até o mês virar. Os alertas já criados continuam.` };
+    case 'busca': return { titulo: 'Buscas de voo paradas', corpo: `${base} Nenhuma busca nova até o mês virar. Os voos acompanhados seguem com a reserva, até o teto duro.` };
+    case 'duro': return { titulo: 'Buscas e avisos de voo parados', corpo: `${base} O teto duro foi atingido: o agendador também parou, e os voos acompanhados ficam sem avisos até o mês virar. Para voltar, aumente o teto duro no painel.` };
     default: return null;
   }
 }

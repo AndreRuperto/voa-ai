@@ -2,7 +2,7 @@
 import { enviarJson, lerJson, cookie, adicionarCookie } from '../http.js';
 import { listarPaises, aeroportosDoPais } from '../lugares.js';
 import { lerConfig, limitesPara } from '../limites.js';
-import { buscarPorIdent, obterVoo, buscarRota, buscasRotaHoje } from '../consultas.js';
+import { buscarPorIdent, cedoDemais, obterVoo, buscarRota, buscasRotaHoje } from '../consultas.js';
 import { vooDaLinha } from '../voos.js';
 import { listarInscricoes, criarInscricao, ligarPush, apagarInscricao, voosAtivos, rotuloQuem, guardarPushNoAparelho } from '../inscricoes.js';
 import { lerPushSubscription } from '../push.js';
@@ -64,8 +64,10 @@ export function registrarApi(r) {
   });
 
   r.rota('GET', '/api/voos/buscar', async ({ ctx, res, url, quem }) => {
-    const voos = await buscarPorIdent(ctx, { ident: url.searchParams.get('ident'), data: url.searchParams.get('data') }, rotuloQuem(quem));
-    enviarJson(res, 200, { voos });
+    const p = url.searchParams, data = p.get('data'), fuso = p.get('fuso');
+    const voos = await buscarPorIdent(ctx, { ident: p.get('ident'), data, fuso }, rotuloQuem(quem));
+    const cedo = voos.length ? null : cedoDemais(data, ctx.agora(), fuso);
+    enviarJson(res, 200, cedo ? { voos, cedo } : { voos });
   });
 
   r.rota('GET', '/api/voos/:id', async ({ ctx, res, params, quem }) => {

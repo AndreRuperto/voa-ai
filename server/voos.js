@@ -113,6 +113,19 @@ export function semNovoHorario(d, ref) {
   };
 }
 
+/** Quanto esperar (min) pela hora do portão, depois da chegada estimada, antes de dizer que ela não veio. */
+const ESPERA_PORTAO_MIN = 30;
+
+/**
+ * Pousou e a hora da chegada ao portão não veio. A FlightAware nem sempre manda `actual_in`: no G3 1010 de 26/12/2026
+ * o voo terminou como "Arrived" sem ela, e a tela dizia "Indo para o portão" para sempre.
+ */
+export function semHoraDoPortao(d, agora) {
+  if (!d.actual_on || d.actual_in || d.cancelled || d.diverted) return false;
+  const pouso = ms(d.actual_on), portao = ms(d.estimated_in || d.scheduled_in);
+  return agora.getTime() >= Math.max(pouso, ok(portao) ? portao : pouso) + ESPERA_PORTAO_MIN * MIN;
+}
+
 /** Atraso da saída (estimada − prevista) em minutos, podendo ser negativo. */
 function atrasoSaidaMin(d) {
   const prev = d.scheduled_out || d.scheduled_off;
@@ -181,6 +194,7 @@ export function mapearVoo(d, { agora = new Date(), atualizado_em } = {}) {
     },
     estado,
     taxiando: taxiando(d),
+    sem_hora_do_portao: semHoraDoPortao(d, agora),
     atraso_min: Math.max(atrasoMin(d), sem?.atraso ?? 0),
     sem_novo_horario: sem && { saida_minima: sem.saida_minima, pouso_minimo: sem.pouso_minimo, chegada_minima: sem.chegada_minima },
     progresso: calcularProgresso(d, estado, agora),

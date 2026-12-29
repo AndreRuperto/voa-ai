@@ -9,7 +9,7 @@ import { criarPainelCelular } from '/painel-celular.js';
 import { SeletorPais } from '/seletor-pais.js';
 import { VERSAO_LUGARES } from '/paises.js';
 import { BuscaAeroporto } from '/seletor-aeroporto.js';
-import { hora, diaISO, diasDeBusca, diaRelativo, nomeDoDia, duracao, minutosEntre, esc, plural } from '/formato.js';
+import { hora, diaISO, diasDeBusca, diaRelativo, nomeDoDia, duracao, minutosEntre, esc, plural, textoCedo } from '/formato.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -522,6 +522,8 @@ const dataEscolhida = nome => $(`input[name="${nome}"]:checked`)?.value || diasD
 /* ============================================================ INÍCIO */
 const ident = $('#ident'), erroIdent = $('#ident-erro');
 const limparIdent = s => s.toUpperCase().replace(/[\s-]/g, '');
+const fusoAqui = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+const urlBusca = (cod, data) => `/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${data}&fuso=${encodeURIComponent(fusoAqui())}`;
 $('#form-inicio').addEventListener('submit', async e => {
   e.preventDefault();
   const cod = limparIdent(ident.value), data = dataEscolhida('data');
@@ -531,8 +533,9 @@ $('#form-inicio').addEventListener('submit', async e => {
   if (aeroapiDesligada()) return falha(MSG_SEM_AEROAPI);
   const botao = $('#acompanhar'); ocupado(botao, true);
   try {
-    const r = await get(`/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${data}`);
+    const r = await get(urlBusca(cod, data));
     const voos = r?.voos || [];
+    if (!voos.length && r?.cedo) return falha(esc(textoCedo(cod, r.cedo)));
     if (!voos.length) return falha(`Não achamos o voo ${esc(cod)} ${nomeDoDia(data)}. Confira o número e a data no cartão de embarque.`);
     voos.forEach(v => estado.voos.set(v.fa_flight_id, v));
     estado.busca = { chave: `${cod}|${data}`, voos, escolhido: voos[0].fa_flight_id };
@@ -659,9 +662,10 @@ async function telaConfirmacao([cod, data]) {
     est.innerHTML = esqueleto(2); cenaGlobo({ voos: [] });
     if (aeroapiDesligada()) { est.innerHTML = vazio({ titulo: 'Busca de voos indisponível', texto: MSG_SEM_AEROAPI, erro: true, acao: '<a class="botao botao--secundario" href="#inicio">Voltar</a>' }); $('#conf-apoio').textContent = ''; return; }
     try {
-      voos = (await get(`/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${data}`))?.voos || [];
+      const r = await get(urlBusca(cod, data));
+      voos = r?.voos || [];
       voos.forEach(v => estado.voos.set(v.fa_flight_id, v));
-      estado.busca = { chave: `${cod}|${data}`, voos, escolhido: voos[0]?.fa_flight_id };
+      estado.busca = { chave: `${cod}|${data}`, voos, cedo: r?.cedo, escolhido: voos[0]?.fa_flight_id };
     } catch (e) {
       if (rotaAtual().nome !== 'confirmacao') return;
       $('#conf-apoio').textContent = '';
@@ -675,7 +679,9 @@ async function telaConfirmacao([cod, data]) {
   confVoos = voos;
   if (!voos.length) {
     escolha.hidden = true; $('#conf-apoio').textContent = '';
-    est.innerHTML = vazio({ titulo: `Não achamos o voo ${esc(cod)} ${nomeDoDia(data)}`, texto: 'Confira o número e a data no cartão de embarque ou na mensagem da companhia. Se não souber o número, dá para buscar pela rota.',
+    const cedo = estado.busca?.cedo;
+    est.innerHTML = cedo ? vazio({ titulo: 'Ainda é cedo para esse voo', texto: esc(textoCedo(cod, cedo)), acao: '<a class="botao" href="#inicio">Voltar</a>' })
+      : vazio({ titulo: `Não achamos o voo ${esc(cod)} ${nomeDoDia(data)}`, texto: 'Confira o número e a data no cartão de embarque ou na mensagem da companhia. Se não souber o número, dá para buscar pela rota.',
       acao: '<a class="botao" href="#inicio">Digitar de novo</a><a class="botao botao--secundario" href="#rota">Buscar pela rota</a>' });
     return;
   }
@@ -717,6 +723,8 @@ function linhaDoTempo(v) {
     { feito: !!x.pouso_real, nome: x.pouso_real ? 'Pousou' : 'Pousa', hora: sem ? semHora(sem.pouso_minimo, x.pouso_estimado || x.pouso_previsto || x.chegada_estimada || x.chegada_prevista) : marcoHora(x.pouso_real, x.pouso_estimado, x.pouso_previsto, f), chegada: true },
     { feito: !!x.chegada_real, nome: x.chegada_real ? 'Chegou ao portão' : 'Chega ao portão', hora: sem && (x.chegada_estimada || x.chegada_prevista) ? semHora(sem.chegada_minima, x.chegada_estimada || x.chegada_prevista) : marcoHora(x.chegada_real, x.chegada_estimada, x.chegada_prevista, f) },
   ];
+  // pousou e a companhia não mandou a hora do portão: não diz que chegou nem que ainda está indo
+  if (v.sem_hora_do_portao) passos[3] = { feito: false, nome: 'Chegada ao portão', hora: '', nota: 'A companhia não informou a hora' };
   if (v.estado === 'em_voo') { passos[0].feito = true; passos[1].feito = true; if (!passos[1].hora) passos[1].nome = 'Decolou'; }
   if (v.estado === 'pousou' || v.estado === 'no_portao_destino') passos.slice(0, 3).forEach(p => p.feito = true);
   const agora = {
@@ -724,7 +732,7 @@ function linhaDoTempo(v) {
     no_portao: { nome: x.saida_real ? 'Indo para a pista' : 'No portão', nota: '' },
     atrasado: { nome: x.saida_real ? 'Indo para a pista' : 'No portão', nota: atrasoSaida(v) ? `A companhia adiou a saída em ${duracao(atrasoSaida(v))}` : 'A companhia mudou o horário de saída', classe: 'atrasou' },
     em_voo: { nome: 'Em voo', nota: 'Posição estimada pelos horários da companhia' },
-    pousou: { nome: 'Indo para o portão', nota: '' },
+    pousou: v.sem_hora_do_portao ? null : { nome: 'Indo para o portão', nota: '' },
   }[v.estado];
   if (sem && agora) { agora.nota = 'Atrasado, sem novo horário da companhia'; agora.classe = 'atrasou'; }
   const itens = passos.map(p => ({ ...p, tipo: p.feito ? 'feito' : 'previsto' }));

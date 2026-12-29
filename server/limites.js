@@ -68,7 +68,19 @@ export function gastoDoMes(db, agora) {
   return db.prepare('SELECT COALESCE(SUM(custo), 0) s FROM CHAMADA_API WHERE substr(em, 1, 7) = ?').get(mes).s;
 }
 
-/** Teto duro: passou dele, o servidor para de fazer chamadas pagas à AeroAPI até o mês virar. */
-export function tetoDuroAtingido(db, agora) {
-  return gastoDoMes(db, agora) >= lerConfig(db).teto_duro_usd;
+/** Parte do teto duro guardada para o agendador: a busca para antes, e os voos acompanhados continuam sendo consultados. */
+export const RESERVA_AGENDADOR = 0.2;
+
+/** Teto da busca (e de tudo que não é o agendador): o teto duro menos a reserva. */
+export const tetoDaBusca = (cfg) => cfg.teto_duro_usd * (1 - RESERVA_AGENDADOR);
+
+/**
+ * O orçamento do mês acabou para quem está pedindo?
+ * @param {string} [quem] 'agendador' pode ir até o teto duro; os outros param no teto da busca
+ * @returns {null|'busca'|'duro'} qual teto foi atingido
+ */
+export function tetoAtingido(db, agora, quem) {
+  const gasto = gastoDoMes(db, agora), cfg = lerConfig(db);
+  if (gasto >= cfg.teto_duro_usd) return 'duro';
+  return quem !== 'agendador' && gasto >= tetoDaBusca(cfg) ? 'busca' : null;
 }

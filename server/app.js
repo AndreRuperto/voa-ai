@@ -22,6 +22,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
  * @param {import('node:sqlite').DatabaseSync} [op.db]
  * @param {typeof fetch} [op.fetch] fetch usado pela AeroAPI (injetável nos testes)
  * @param {(ms:number)=>Promise<void>} [op.esperar]
+ * @param {number} [op.limiteAeroapiMs] tempo máximo de cada consulta à AeroAPI (testes)
  * @param {Function} [op.enviarPush]
  * @param {Function} [op.verificarGoogle]
  * @param {() => Date} [op.agora]
@@ -34,13 +35,16 @@ export function criarContexto(op = {}) {
   // Desenvolvimento sem chave: AeroAPI simulada (server/simulador.js). Nunca liga em produção.
   const simulada = !op.aeroapi && !op.fetch && simulacaoLigada();
   const aeroapi = op.aeroapi || (simulada
-    ? criarAeroapi({ db, agora, fetch: criarFetchSimulado({ agora: () => agora().getTime() }), chave: () => 'simulada', esperar: async () => {}, bloqueado: () => false })
-    : criarAeroapi({ db, fetch: op.fetch, esperar: op.esperar, agora }));
+    ? criarAeroapi({ db, agora, fetch: criarFetchSimulado({ agora: () => agora().getTime() }), chave: () => 'simulada', esperar: async () => {}, teto: () => null })
+    : criarAeroapi({ db, fetch: op.fetch, esperar: op.esperar, agora, limiteMs: op.limiteAeroapiMs }));
   const ctx = {
     db,
     agora,
     aeroapi,
     simulada,
+    /** Para o /saude: quando o servidor subiu e quando o agendador completou a última rodada. */
+    iniciadoEm: agora(),
+    ultimoCiclo: null,
     /** Voo em andamento é reconsultado depois deste tempo (simulado: rápido, para ver pousar). */
     atualizarAposMs: simulada ? 30_000 : undefined,
     enviarPush: op.enviarPush || criarEnvioWebPush(),
@@ -64,10 +68,19 @@ export function criarContexto(op = {}) {
 
 const PRECISA_CSRF = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
 
+/** Sem ciclo completo do agendador por este tempo, o /saude acusa: sem ele não sai aviso nenhum. */
+const CICLO_PARADO_MS = 5 * 60_000;
+
+/** GET /saude */
+function saude({ ctx, res }) {
+  const ok = ctx.agora() - (ctx.ultimoCiclo || ctx.iniciadoEm) <= CICLO_PARADO_MS;
+  enviarJson(res, ok ? 200 : 503, { ok, ultimo_ciclo: ctx.ultimoCiclo?.toISOString() ?? null });
+}
+
 /** Tratador HTTP do Voa Aí. */
 export function criarApp(ctx) {
   const r = criarRoteador();
-  r.rota('GET', '/saude', ({ res }) => enviarJson(res, 200, { ok: true }));
+  r.rota('GET', '/saude', saude);
   registrarWebhook(r);
   registrarApi(r);
   registrarAdmin(r);

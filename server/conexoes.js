@@ -9,7 +9,7 @@
 // Cancelado e desviado já têm aviso próprio do voo, então ficam de fora.
 import { agruparViagens, conexao } from '../public/viagens.js';
 import { lerVoo, vooDaLinha } from './voos.js';
-import { removerEndpoint } from './push.js';
+import { gravarEEnviar } from './entregas.js';
 import { hora } from './mensagens.js';
 
 const NIVEL = { ok: 0, apertada: 1, perdida: 2 };
@@ -63,17 +63,6 @@ function aparelhosDaInscricao(db, i) {
   return lista;
 }
 
-async function enviar(ctx, subs, payload) {
-  let n = 0;
-  for (const sub of subs) {
-    try { await ctx.enviarPush(sub, payload); n++; } catch (e) {
-      if (e?.statusCode === 404 || e?.statusCode === 410) removerEndpoint(ctx.db, sub.endpoint);
-      else console.warn(`[conexão] push falhou (${e?.statusCode || e?.message})`);
-    }
-  }
-  return n;
-}
-
 /**
  * Uma rodada: confere as conexões de todo mundo e avisa o que mudou.
  * @returns {Promise<number>} quantos avisos saíram (pares, não aparelhos)
@@ -107,14 +96,14 @@ export async function verificarConexoes(ctx) {
         if (NIVEL[atual.risco] > base) nivel = atual.risco;                                  // piorou
         else if (!atual.minima && antes && NIVEL[antes] > NIVEL[plano.risco] && NIVEL[atual.risco] <= NIVEL[plano.risco]) nivel = 'ok';   // voltou ao planejado
         if (!nivel) continue;
-        db.prepare(`INSERT INTO AVISO_CONEXAO (chave, risco, em) VALUES (?, ?, ?)
-                    ON CONFLICT(chave) DO UPDATE SET risco = excluded.risco, em = excluded.em`).run(chave, nivel === 'ok' ? 'ok' : nivel, agora.toISOString());
+        const marcar = () => db.prepare(`INSERT INTO AVISO_CONEXAO (chave, risco, em) VALUES (?, ?, ?)
+                    ON CONFLICT(chave) DO UPDATE SET risco = excluded.risco, em = excluded.em`).run(chave, nivel, agora.toISOString());
         const apelido = pernas.find((p) => p.apelido)?.apelido || null;
         const m = mensagemConexao(nivel, a, b, { apelido, minutos: atual.minutos });
-        const subs = aparelhosDaInscricao(db, pb);
-        const payload = JSON.stringify({ titulo: m.titulo, corpo: m.corpo, url: `/v/${encodeURIComponent(b.fa_flight_id)}`,
-          tag: `conexao:${chave}`, evento: `conexao_${nivel}`, fa_flight_id: b.fa_flight_id });
-        await enviar(ctx, subs, payload);
+        const assunto = `conexao:${chave}`, evento = `conexao_${nivel}`;
+        const payload = { titulo: m.titulo, corpo: m.corpo, url: `/v/${encodeURIComponent(b.fa_flight_id)}`, tag: assunto, evento, fa_flight_id: b.fa_flight_id };
+        await gravarEEnviar(ctx, marcar, { chave: `${assunto}:${nivel}:${agora.toISOString()}`, assunto, evento, fa: b.fa_flight_id,
+          itens: aparelhosDaInscricao(db, pb).map((s) => ({ endpoint: s.endpoint, payload })) });
         avisos++;
       }
     }
