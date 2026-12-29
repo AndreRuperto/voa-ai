@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
+import { createServer as createHttp } from 'node:http';
 import { createECDH, randomBytes } from 'node:crypto';
 import * as webpush from 'web-push';
 import { prepararAmbiente, aeroapiFalsa, subir, vooAeroapi, SUB } from './ajuda.js';
@@ -53,10 +54,11 @@ test('fetch que nunca responde não segura o ciclo, e o outro voo é avisado', a
 test('AeroAPI: o limite vale também para o corpo, e Retry-After longo não segura', async () => {
   const { criarAeroapi } = await import('../server/aeroapi.js');
   const { abrirBanco } = await import('../server/db.js');
-  const travado = new Response(new ReadableStream({ start() {} }), { status: 200 });
-  const a = criarAeroapi({ db: abrirBanco(), chave: () => 'k', limiteMs: 50, fetch: async (_, { signal }) => {
-    const { readable, writable } = new TransformStream(); travado.body.pipeTo(writable, { signal }).catch(() => {}); return new Response(readable); } });
-  await assert.rejects(a.vooPorId('X'), { codigo: 'aeroapi_falhou' });
+  // cabeçalho chega, o corpo trava (conexão de verdade: sem ela, o Node 22 encerra antes do limite)
+  const srv = createHttp((_, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"flights":['); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const a = criarAeroapi({ db: abrirBanco(), chave: () => 'k', limiteMs: 100, fetch: (_, init) => fetch(`http://127.0.0.1:${srv.address().port}/`, init) });
+  try { await assert.rejects(a.vooPorId('X'), { codigo: 'aeroapi_falhou' }); } finally { srv.closeAllConnections(); srv.close(); }
   const esperas = [];
   const b = criarAeroapi({ db: abrirBanco(), chave: () => 'k', esperar: async (ms) => { esperas.push(ms); }, fetch: async () => new Response('{}', { status: 429, headers: { 'retry-after': '3600' } }) });
   await assert.rejects(b.vooPorId('X'), { codigo: 'aeroapi_falhou' });
