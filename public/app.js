@@ -1065,14 +1065,14 @@ function pintarDemo() {
   }
   $('#demo-push').hidden = !m.aviso || m.naEtapa > PUSH_DEMO_MS;
   $('#demo-trilho').style.width = `${demo.decorrido / DURACAO_TOTAL * 100}%`;
-  const ultima = m.indice === ETAPAS.length - 1, tinhaFoco = document.activeElement === $('#demo-proxima');
+  const ultima = m.indice === ETAPAS.length - 1, tinhaFoco = [$('#demo-pausar'), $('#demo-proxima')].includes(document.activeElement);
   $('#demo-pausar').textContent = demo.pausado ? 'Continuar' : 'Pausar';
   $('#demo-pausar').hidden = ultima; $('#demo-proxima').hidden = ultima; $('#demo-real').hidden = !ultima;
   if (ultima && tinhaFoco) $('#demo-real').focus({ preventScroll: true });
 }
 $('#demo-pausar').addEventListener('click', () => { demo.pausado = !demo.pausado; pintarDemo(); });
 $('#demo-proxima').addEventListener('click', () => irParaEtapa(demo.indice + 1));
-$('#demo-recomecar').addEventListener('click', () => { demo.pausado = false; demo.seguiu = 0; irParaEtapa(0); });
+$('#demo-recomecar').addEventListener('click', () => { if (!reduzir) demo.pausado = false; demo.seguiu = 0; irParaEtapa(0); });
 
 async function compartilhar_(v) {
   const url = `${location.origin}/v/${encodeURIComponent(v.fa_flight_id)}`, cod = codigo(v);

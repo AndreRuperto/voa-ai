@@ -83,6 +83,35 @@ test('pausar segura a etapa, continuar segue e recomeçar volta ao portão', asy
   await expect(page.locator('#st-avisos li')).toHaveCount(0);
 });
 
+test('com "reduzir movimento", recomeçar não faz a demonstração andar sozinha', async ({ page }) => {
+  await semGlobo(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/#demo');
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
+  await proxima(page).click();
+  await page.getByRole('button', { name: 'Recomeçar' }).click();
+  await page.clock.runFor(30_000);
+  await expect(etapa(page)).toContainText('1 de 7');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.clock.runFor(10_000);
+  await expect(etapa(page)).toContainText('2 de 7');
+  // quem escolheu "Continuar" segue andando depois de recomeçar
+  await page.getByRole('button', { name: 'Recomeçar' }).click();
+  await page.clock.runFor(10_000);
+  await expect(etapa(page)).toContainText('2 de 7');
+});
+
+test('foco em "Pausar" vai para o link do fim quando a última etapa chega sozinha', async ({ page }) => {
+  await semGlobo(page);
+  await page.clock.install();
+  await page.goto('/#demo');
+  await page.getByRole('button', { name: 'Pausar' }).focus();
+  await page.clock.runFor(70_000);
+  await expect(etapa(page)).toContainText('7 de 7');
+  await expect(page.locator('#demo-real')).toBeFocused();
+});
+
 test('capturas do início e do meio do voo', async ({ page }, info) => {
   test.skip(!process.env.CAPTURAS);
   await page.goto('/');
