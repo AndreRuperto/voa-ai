@@ -72,10 +72,10 @@ export function nomeDoDia(valor) {
   return `em ${diaCurto(new Date(a, m - 1, dd, 12))}`;
 }
 
-/** A busca voltou vazia porque a FlightAware só mostra voos que saem em até 48 h (`cedo`, de /api/voos/buscar). */
+/** A busca voltou vazia porque a FlightAware só mostra voos que saem em até 48 h (`cedo`, da API). Sem `cod`, a busca foi por rota. */
 export function textoCedo(cod, cedo, fuso) {
   const quando = iso => `${diaCurto(iso, fuso)}, ${hora(iso, fuso)}`;
-  return `Ainda é cedo: o voo ${cod} só aparece 48 h antes da saída. Agora dá para buscar saídas até ${quando(cedo.ate)}. `
+  return `Ainda é cedo: ${cod ? `o voo ${cod}` : 'um voo'} só aparece 48 h antes da saída. Agora dá para buscar saídas até ${quando(cedo.ate)}. `
     + `A partir de ${quando(cedo.dia_todo_em)}, dá para buscar o dia todo.`;
 }
 
