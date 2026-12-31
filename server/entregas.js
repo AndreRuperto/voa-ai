@@ -8,10 +8,11 @@ import { transacao } from './db.js';
 import { destinatarios, removerEndpoint } from './push.js';
 import { montarMensagem } from './mensagens.js';
 import { lerVoo, vooDaLinha } from './voos.js';
+import { aparelhosDosAdmins, contarEntregaDeGasto } from './avisosgasto.js';
 
 const MIN = 60_000;
 /** Por quanto tempo cada aviso ainda serve para quem recebe (min). */
-const VALIDADE_MIN = { out: 30, off: 60, minutes_out: 30, on: 120, in: 60, cancelled: 360, diverted: 360, atraso: 60 };
+const VALIDADE_MIN = { out: 30, off: 60, minutes_out: 30, on: 120, in: 60, cancelled: 360, diverted: 360, atraso: 60, gasto: 360 };
 const VALIDADE_PADRAO_MIN = 60;
 /** Ordem do voo: um aviso novo aposenta os anteriores que ainda não saíram ("decolou" não chega depois de "pousou"). */
 const ORDEM = { atraso: 0, out: 1, off: 2, minutes_out: 3, on: 4, in: 5, cancelled: 6, diverted: 6 };
@@ -35,21 +36,22 @@ const passageiro = (e) => !e?.statusCode || e.statusCode === 429 || e.statusCode
 /**
  * Grava um aviso para cada inscrição. Síncrono, para caber na transação de quem marca o evento como avisado.
  * @param {object} ctx {db, agora}
- * @param {{chave: string, assunto: string, evento: string, fa: string, itens: Array<{endpoint: string, payload: object}>}} aviso
- *   `chave` identifica o aviso; `assunto`, o que ele atualiza (o voo ou a conexão)
+ * @param {{chave: string, assunto: string, evento: string, fa: string, itens: Array<{endpoint: string, payload: object}>, ate?: Date}} aviso
+ *   `chave` identifica o aviso; `assunto`, o que ele atualiza (o voo, a conexão ou o gasto do mês); `fa` é '' no aviso
+ *   de gasto, que não tem voo; `ate`: depois disso o aviso não vale mais, mesmo dentro da validade do evento
  * @returns {number[]} ids das entregas gravadas
  */
-export function gravarEntregas(ctx, { chave, assunto, evento, fa, itens }) {
+export function gravarEntregas(ctx, { chave, assunto, evento, fa, itens, ate = null }) {
   const agora = ctx.agora().getTime();
   const ordem = ORDEM[evento] ?? 0;
+  const validade = Math.min(agora + (VALIDADE_MIN[evento] ?? VALIDADE_PADRAO_MIN) * MIN, ate?.getTime() ?? Infinity);
   const aposentar = ctx.db.prepare("UPDATE ENTREGA SET estado = 'substituida', payload = NULL WHERE assunto = ? AND endpoint = ? AND ordem <= ? AND estado = 'pendente'");
   const inserir = ctx.db.prepare(`INSERT OR IGNORE INTO ENTREGA (chave, assunto, ordem, evento, fa_flight_id, endpoint, payload, proxima_em, validade, criado_em)
                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const ids = [];
   for (const { endpoint, payload } of itens) {
     aposentar.run(assunto, endpoint, ordem);
-    const r = inserir.run(chave, assunto, ordem, evento, fa, endpoint, JSON.stringify(payload), iso(agora),
-      iso(agora + (VALIDADE_MIN[evento] ?? VALIDADE_PADRAO_MIN) * MIN), iso(agora));
+    const r = inserir.run(chave, assunto, ordem, evento, fa, endpoint, JSON.stringify(payload), iso(agora), iso(validade), iso(agora));
     if (r.changes) ids.push(Number(r.lastInsertRowid));
   }
   return ids;
@@ -62,6 +64,9 @@ function payloadDoReenvio(ctx, l, apelido) {
   return m ? JSON.stringify({ ...JSON.parse(l.payload), titulo: m.titulo, corpo: m.corpo }) : l.payload;
 }
 
+/** Quem ainda pode receber a entrega: os admins, no aviso de gasto; nos outros, quem acompanha o voo. */
+const quemRecebe = (db, l) => (l.evento === 'gasto' ? aparelhosDosAdmins(db).map((sub) => ({ apelido: null, sub })) : destinatarios(db, l.fa_flight_id));
+
 /** Tenta uma entrega. Devolve true se o serviço de push aceitou. */
 async function enviarUma(ctx, id) {
   const { db } = ctx;
@@ -73,14 +78,17 @@ async function enviarUma(ctx, id) {
   const l = db.prepare('SELECT * FROM ENTREGA WHERE id = ?').get(id);
   const encerrar = (estado, tentativas, erro = null) => db.prepare('UPDATE ENTREGA SET estado = ?, tentativas = ?, erro = ?, payload = NULL WHERE id = ?').run(estado, tentativas, erro, id);
 
-  const d = destinatarios(db, l.fa_flight_id).find((x) => x.sub.endpoint === l.endpoint);
-  if (!d) { encerrar('cancelada', l.tentativas); return false; }   // parou de acompanhar ou a inscrição morreu
+  const d = quemRecebe(db, l).find((x) => x.sub.endpoint === l.endpoint);
+  if (!d) { encerrar('cancelada', l.tentativas); return false; }   // parou de acompanhar, deixou de ser admin ou a inscrição morreu
 
   const n = l.tentativas + 1;
   try {
     const r = await ctx.enviarPush(d.sub, payloadDoReenvio(ctx, l, d.apelido));
     if (r === false) { encerrar('falhou', n, 'push desligado'); return false; }
-    encerrar('entregue', n);
+    transacao(db, () => {
+      encerrar('entregue', n);
+      if (l.evento === 'gasto') contarEntregaDeGasto(db, l.chave);
+    });
     return true;
   } catch (e) {
     const erro = String(e?.statusCode || e?.message || e).slice(0, 200);

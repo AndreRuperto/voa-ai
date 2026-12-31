@@ -1,10 +1,12 @@
 // Avisos de gasto para os admins (docs/12-contas-admin-rotas.md, "Alertas do admin").
 // Marcos do mês: 50% e 80% do crédito, teto mensal (a busca por rota pausa), teto da busca (só o agendador
 // continua, com a reserva) e teto duro (o servidor para de fazer chamadas pagas). Cada marco avisa uma vez por mês, por push nos aparelhos dos admins.
+// O push que falha por um erro passageiro fica na fila (server/entregas.js) e o agendador reenvia.
 // E-mail ainda não: precisa de um serviço de envio e de uma chave (ver PROXIMOS_PASSOS.md).
 import { lerConfig, gastoDoMes, creditoMensal, tetoDaBusca } from './limites.js';
 import { ehAdmin } from './contas.js';
 import { removerEndpoint } from './push.js';
+import { gravarEEnviar } from './entregas.js';
 
 const usd = (n) => `US$ ${n.toFixed(2).replace('.', ',')}`;
 const NOME_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -46,7 +48,7 @@ export function aparelhosDosAdmins(db) {
     .map((l) => ({ endpoint: l.push_endpoint, keys: { p256dh: l.push_p256dh, auth: l.push_auth } }));
 }
 
-/** Manda um push a todos os aparelhos dos admins. Devolve quantos aceitaram. */
+/** Manda um push na hora a todos os aparelhos dos admins, sem fila (botão de teste do painel). Devolve quantos aceitaram. */
 export async function avisarAdmins(ctx, { titulo, corpo, tag }) {
   let enviados = 0;
   const payload = JSON.stringify({ titulo, corpo, url: '/admin/', tag });
@@ -60,6 +62,12 @@ export async function avisarAdmins(ctx, { titulo, corpo, tag }) {
     }
   }
   return enviados;
+}
+
+/** Soma um aparelho aos que receberam o aviso. `chave` é a da entrega: "gasto:<mês>:<marco>". */
+export function contarEntregaDeGasto(db, chave) {
+  const [, mes, marco] = chave.split(':');
+  db.prepare('UPDATE AVISO_GASTO SET enviados = enviados + 1 WHERE mes = ? AND marco = ?').run(mes, marco);
 }
 
 /**
@@ -78,9 +86,16 @@ export async function verificarGasto(ctx) {
   if (!novos.length) return [];
   const topo = novos[novos.length - 1];
   const m = mensagemGasto(topo.marco, { gasto, credito: creditoMensal(), mes });
-  const enviados = await avisarAdmins(ctx, { ...m, tag: `gasto:${mes}:${topo.marco}` });
-  const st = db.prepare('INSERT OR IGNORE INTO AVISO_GASTO (mes, marco, gasto_usd, enviados, em) VALUES (?, ?, ?, ?, ?)');
-  for (const n of novos) st.run(mes, n.marco, Math.round(gasto * 1e6) / 1e6, n === topo ? enviados : 0, agora.toISOString());
+  const chave = `gasto:${mes}:${topo.marco}`;
+  const payload = { ...m, url: '/admin/', tag: chave };
+  const marcar = () => {
+    // `enviados` começa em 0 e sobe a cada entrega aceita, agora ou no reenvio.
+    const st = db.prepare('INSERT OR IGNORE INTO AVISO_GASTO (mes, marco, gasto_usd, enviados, em) VALUES (?, ?, ?, 0, ?)');
+    for (const n of novos) st.run(mes, n.marco, Math.round(gasto * 1e6) / 1e6, agora.toISOString());
+  };
+  const enviados = await gravarEEnviar(ctx, marcar, { chave, assunto: `gasto:${mes}`, evento: 'gasto', fa: '',
+    ate: new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1)),   // virou o mês: o texto deixa de ser verdade
+    itens: aparelhosDosAdmins(db).map((sub) => ({ endpoint: sub.endpoint, payload })) });
   console.log(`[avisos] gasto de ${usd(gasto)} passou do marco ${topo.marco}; push em ${enviados} aparelho(s) de admin.`);
   return novos.map((n) => n.marco);
 }
