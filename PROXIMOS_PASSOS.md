@@ -18,15 +18,16 @@
 - Testes: `npm test` e `npx playwright test busca-cedo`.
 - [ ] Conferir os avisos no voo real do André (30/12, 16h55)
 - [ ] Ver um reenvio real chegar no celular (só testado com o serviço de push simulado)
-- [ ] A busca por rota e "Tem conexão em…?" ainda dizem "não achamos" quando é só cedo demais
-- [ ] Os avisos de gasto aos admins ainda não usam a fila: push que falha não é reenviado
+- [x] A busca por rota e "Tem conexão em…?" dizem "Ainda é cedo" (31/12, branch `fix/pendencias-avisos-e-busca`)
+- [x] Os avisos de gasto aos admins usam a fila de reenvio, até 6 h e sem passar da virada do mês (31/12, mesma branch)
 
 ## 27/12/2026: pendências da revisão de código de 18/12
 
 Conferidas lendo a branch principal em 27/12, sem rodar testes. As de impacto baixo não entram aqui.
 
 - [ ] CI não roda os testes e2e (`.github/workflows/testes.yml:22`). O workflow roda só npm test, sem os e2e. Esforço pequeno.
-- [ ] Service worker usa a url como tag e ignora a tag do servidor (`public/sw.js:39`). A tag continua sendo d.url e ignora a do servidor. Esforço pequeno.
+- [x] Service worker usa a tag do servidor; sem ela, a url (31/12, branch `fix/pendencias-avisos-e-busca`)
+- [ ] Ver num celular os avisos de um voo com tags próprias: "decolou" e "pousou" agora ficam os dois na barra
 
 ## 26/12 — Globo em tela cheia no celular e instalação (PR 7, no ar desde 11:17)
 - Feito: o painel do voo desce até uma ponta (`public/painel-celular.js`) e o globo ocupa a tela; botão "Instalar no

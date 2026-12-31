@@ -1,7 +1,7 @@
 /* Voa Aí · service worker.
    - Guarda só a casca do app (HTML, CSS, JS, ícones). Nada de /api: dado de voo vem sempre do servidor.
-   - Push: o servidor manda {titulo, corpo, url}; o toque abre essa url. */
-const VERSAO = 'voa-ai-casca-v22';
+   - Push: o servidor manda {titulo, corpo, url, tag}; o toque abre essa url, e a tag (ou, sem ela, a url) define qual aviso é substituído. */
+const VERSAO = 'voa-ai-casca-v23';
 const CASCA = ['/', '/index.html', '/estilo.css', '/app.js', '/api.js', '/avisos.js', '/instalar.js', '/painel-celular.js', '/formato.js', '/globo.js', '/aviao3d.js', '/viagens.js', '/mensagens.js', '/demo.js', '/seletor-pais.js', '/paises.js', '/seletor-aeroporto.js', '/aeroportos.js', '/fontes/bandeiras.woff2', '/manifest.webmanifest',
   '/icones/icone.svg', '/icones/icone-192.png', '/icones/icone-512.png', '/icones/badge-96.png'];
 
@@ -36,8 +36,8 @@ self.addEventListener('push', e => {
     icon: '/icones/icone-192.png',
     badge: '/icones/badge-96.png',
     data: { url: d.url || '/' },
-    tag: d.url || undefined,
-    renotify: !!d.url,
+    tag: d.tag || d.url || undefined,
+    renotify: !!(d.tag || d.url),
     lang: 'pt-BR',
   }));
 });

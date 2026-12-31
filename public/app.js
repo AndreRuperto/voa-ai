@@ -527,7 +527,7 @@ const dataEscolhida = nome => $(`input[name="${nome}"]:checked`)?.value || diasD
 const ident = $('#ident'), erroIdent = $('#ident-erro');
 const limparIdent = s => s.toUpperCase().replace(/[\s-]/g, '');
 const fusoAqui = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-const urlBusca = (cod, data) => `/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${data}&fuso=${encodeURIComponent(fusoAqui())}`;
+const urlBusca = (cod, data, fuso) => `/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${data}&fuso=${encodeURIComponent(fuso || fusoAqui())}`;
 $('#form-inicio').addEventListener('submit', async e => {
   e.preventDefault();
   const cod = limparIdent(ident.value), data = dataEscolhida('data');
@@ -904,18 +904,25 @@ async function adicionarConexao(v, insc, digitado, botao, erroEl) {
   const dias = [...new Set([diaISO(chega, fuso), diaISO(new Date(Date.parse(chega) + 864e5).toISOString(), fuso)])];
   ocupado(botao, true);
   try {
-    let achado = null;
+    const fim = Date.parse(chega) + 864e5;
+    let achado = null, cedo = null;
     for (const dia of dias) {
       let voos = [];
-      try { voos = (await get(`/api/voos/buscar?ident=${encodeURIComponent(cod)}&data=${dia}`))?.voos || []; }
-      catch (e) { if (dia === dias[0] || e.erro !== 'invalido') throw e; }      // o dia seguinte pode estar fora da janela de busca
+      try { const r = await get(urlBusca(cod, dia, fuso)); voos = r?.voos || []; cedo = r?.cedo; }
+      catch (e) {
+        if (dia === dias[0] || e.erro !== 'invalido') throw e;
+        // o dia seguinte está fora da janela de busca: as 24 h depois da chegada só abrem inteiras 48 h antes do fim delas
+        cedo = { ate: new Date(Date.now() + 2 * 864e5).toISOString(), dia_todo_em: new Date(fim - 2 * 864e5).toISOString() };
+      }
       achado = voos.filter(c => c.origem?.iata === v.destino?.iata && c.fa_flight_id !== v.fa_flight_id)
         .map(c => ({ c, esc: minutosEntre(chega, saidaDe(c)) }))
         .filter(x => x.esc !== null && x.esc >= -180 && x.esc <= 24 * 60)
         // o primeiro que sai depois da chegada; só se não houver, o que sai pouco antes (voo atrasado)
         .sort((a, b) => (a.esc < 0) - (b.esc < 0) || (a.esc < 0 ? b.esc - a.esc : a.esc - b.esc))[0]?.c || null;
-      if (achado) break;
+      if (achado || cedo) break;      // se este dia ainda não abriu todo, o seguinte nem começou a abrir
     }
+    // só é cedo se parte das 24 h depois da chegada ainda não aparece na busca
+    if (!achado && cedo && fim > Date.parse(cedo.ate)) return mostrarErro(erroEl, esc(textoCedo(cod, cedo)));
     if (!achado) return mostrarErro(erroEl, `Não achei o ${esc(cod)} saindo de ${esc(onde)} até 24 h depois deste voo. Confira o número.`);
     ocupado(botao, false);
     await meAvisar(achado, insc.apelido, botao, erroEl);
@@ -1264,7 +1271,7 @@ $('#form-rota').addEventListener('submit', async e => {
   const res = $('#rota-resultados');
   try {
     const comEscala = $('#com-escala').checked;
-    const r = await get(`/api/rotas/buscar?de=${de.join(',')}&para=${para.join(',')}&data=${data}${comEscala ? '&escala=1' : ''}`);
+    const r = await get(`/api/rotas/buscar?de=${de.join(',')}&para=${para.join(',')}&data=${data}&fuso=${encodeURIComponent(fusoAqui())}${comEscala ? '&escala=1' : ''}`);
     await carregarEu();
     const prs = r?.pares || [];
     const itens = prs.flatMap(p => (p.voos || []).map(v => ({ v, par: `par-${p.de}-${p.para}` })))
@@ -1275,7 +1282,8 @@ $('#form-rota').addEventListener('submit', async e => {
     viagens.forEach(x => x.pernas.forEach(v => estado.voos.set(v.fa_flight_id, v)));
     estado.rotaData = data; estado.rotaItens = itens; estado.rotaViagens = viagens;
     const partes = [itens.length ? plural(itens.length, 'voo sem escala', 'voos sem escala') : '', viagens.length ? plural(viagens.length, 'viagem com escala', 'viagens com escala') : ''].filter(Boolean);
-    $('#t-res').textContent = partes.length ? `${partes.join(' e ')} ${nomeDoDia(data)}` : `Nenhum voo ${comEscala ? '' : 'sem escala '}${nomeDoDia(data)}`;
+    $('#t-res').textContent = partes.length ? `${partes.join(' e ')} ${nomeDoDia(data)}`
+      : r?.cedo ? `Ainda é cedo para voos ${nomeDoDia(data)}` : `Nenhum voo ${comEscala ? '' : 'sem escala '}${nomeDoDia(data)}`;
     const htmlViagens = viagens.map((x, i) => resultadoViagem(x, i)).join('');
     $('#lista-rota').innerHTML = (itens.length || viagens.length) ? htmlViagens + itens.map(({ v, par }) => {
       const f = fusoDe(v), sai = saidaDe(v), chega = chegadaDe(v), dur = minutosEntre(h(v).saida_prevista || sai, h(v).chegada_prevista || chega);
@@ -1285,7 +1293,8 @@ $('#form-rota').addEventListener('submit', async e => {
         <span class="resultado__meio">${dur ? duracao(dur, true) : ''}<br>sem escala</span>
         <span class="ponta ponta--fim"><span class="ponta__codigo">${esc(v.destino?.iata || '')}</span><span class="ponta__hora num">chega ${hora(chega, f)}</span></span>
       </button>`;
-    }).join('') : vazio({ titulo: 'Nada nesse dia', texto: comEscala
+    }).join('') : r?.cedo ? vazio({ titulo: 'Os voos desse dia ainda não abriram', texto: esc(textoCedo(null, r.cedo)) })
+      : vazio({ titulo: 'Nada nesse dia', texto: comEscala
       ? 'Não achamos voos diretos nem com uma escala entre esses aeroportos nessa data. Tente outro dia, outros aeroportos ou <a href="#inicio">busque pelo número do voo</a>.'
       : 'Não achamos voos diretos entre esses aeroportos nessa data. Marque "Incluir voos com uma escala", tente outro dia ou <a href="#inicio">busque pelo número do voo</a>.' });
     // os com escala vêm primeiro só quando não há direto; com direto, a ordem é pela saída

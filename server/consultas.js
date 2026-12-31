@@ -69,6 +69,12 @@ export function cedoDemais(data, agora, fuso = null) {
   return fimDoDia > ate ? { ate: new Date(ate).toISOString(), dia_todo_em: new Date(fimDoDia - 2 * DIA).toISOString() } : null;
 }
 
+/** Quanto o cache vale. Vazio porque é cedo: não passa da hora em que dissemos para tentar de novo. */
+function validadeCache(maximo, achou, data, agora, fuso) {
+  const cedo = achou ? null : cedoDemais(data, agora, fuso);
+  return cedo ? Math.min(maximo, Date.parse(cedo.dia_todo_em) - agora.getTime()) : maximo;
+}
+
 const pareceIcao = (i) => /^[A-Z]{3}\d{1,4}[A-Z]?$/.test(i);
 
 function exigirChave(ctx) {
@@ -130,10 +136,7 @@ export async function buscarPorIdent(ctx, { ident, data, fuso = null }, quem) {
   const icao = await identIcao(ctx, i, quem);
   const brutos = await ctx.aeroapi.voosPorIdent(icao, { ...janela(data, agora), quem });
   const linhas = guardarVoos(ctx, brutos, data);
-  // Vazio porque é cedo: o cache não passa da hora em que dissemos para tentar de novo.
-  const cedo = linhas.length ? null : cedoDemais(data, agora, fuso);
-  const validade = cedo ? Math.min(CACHE_IDENT_MS, Date.parse(cedo.dia_todo_em) - agora.getTime()) : CACHE_IDENT_MS;
-  gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), validade, agora);
+  gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), validadeCache(CACHE_IDENT_MS, linhas.length, data, agora, fuso), agora);
   return linhas.map((l) => vooDaLinha(l, agora));
 }
 
@@ -183,7 +186,7 @@ function lerAeroportos(lista, lado) {
 }
 
 /** Viagens com escala de um par, guardadas e filtradas pelo dia da 1ª saída (cache de 30 min por par). */
-async function viagensDoPar(ctx, o, d, data, quem) {
+async function viagensDoPar(ctx, o, d, { data, fuso }, quem) {
   const agora = ctx.agora();
   const chave = `rota1:${o.icao || o.iata}:${d.icao || d.iata}`;
   let pares = lerCache(ctx.db, chave, agora);
@@ -194,7 +197,8 @@ async function viagensDoPar(ctx, o, d, data, quem) {
     const brutas = await ctx.aeroapi.viagensComEscala(o.icao || o.iata, d.icao || d.iata, { quem, ref: `${o.iata}-${d.iata}-escala` });
     pares = brutas.filter(([a, b]) => a?.fa_flight_id && b?.fa_flight_id)
       .map(([a, b]) => [salvarVoo(ctx.db, a, agora).linha.fa_flight_id, salvarVoo(ctx.db, b, agora).linha.fa_flight_id]);
-    gravarCache(ctx.db, chave, pares, CACHE_ROTA_MS, agora);
+    const achou = brutas.some(([a]) => a?.fa_flight_id && dataDaPartida(a) === data);
+    gravarCache(ctx.db, chave, pares, validadeCache(CACHE_ROTA_MS, achou, data, agora, fuso), agora);
   }
   const viagens = pares
     .map(([a, b]) => [lerVoo(ctx.db, a), lerVoo(ctx.db, b)])
@@ -205,7 +209,7 @@ async function viagensDoPar(ctx, o, d, data, quem) {
 }
 
 /** GET /api/rotas/buscar (com `escala`, também as viagens com uma escala: mais uma consulta por par). */
-export async function buscarRota(ctx, { de, para, data, escala = false }, { quem, temConta }) {
+export async function buscarRota(ctx, { de, para, data, fuso = null, escala = false }, { quem, temConta }) {
   const agora = ctx.agora();
   validarData(data, agora);
   const origens = lerAeroportos(de, 'origem');
@@ -234,11 +238,11 @@ export async function buscarRota(ctx, { de, para, data, escala = false }, { quem
       exigirChave(ctx);
       const brutos = await ctx.aeroapi.voosEntre(o.icao || o.iata, d.icao || d.iata, { ...janela(data, agora), quem, ref: `${o.iata}-${d.iata}` });
       const linhas = guardarVoos(ctx, brutos, data);
-      gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), CACHE_ROTA_MS, agora);
+      gravarCache(ctx.db, chave, linhas.map((l) => l.fa_flight_id), validadeCache(CACHE_ROTA_MS, linhas.length, data, agora, fuso), agora);
       item = { de: o.iata, para: d.iata, cache: false, voos: linhas.map((l) => vooDaLinha(l, agora)) };
     }
     if (escala) {
-      const { viagens, doCache: vc } = await viagensDoPar(ctx, o, d, data, quem);
+      const { viagens, doCache: vc } = await viagensDoPar(ctx, o, d, { data, fuso }, quem);
       item.viagens = viagens;
       item.cache = item.cache && vc;
     }

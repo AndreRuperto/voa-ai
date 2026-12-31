@@ -5,6 +5,7 @@ import { prepararAmbiente, aeroapiFalsa, subir, vooAeroapi, tokenGoogle, SUB } f
 import { grupoDoPedido, ipDoPedido, criarLimitePorIp, chaveDeIp } from '../server/limiteip.js';
 import { registrarChamada } from '../server/aeroapi.js';
 import { verificarGasto } from '../server/avisosgasto.js';
+import { rodarCiclo } from '../server/agendador.js';
 
 prepararAmbiente();
 const api = aeroapiFalsa({
@@ -19,7 +20,7 @@ before(async () => {
 after(() => s.fechar());
 beforeEach(() => {
   s.ctx.limiteIp.zerar();
-  s.db.exec('DELETE FROM CHAMADA_API; DELETE FROM AVISO_GASTO; DELETE FROM CONFIG; DELETE FROM CACHE;');
+  s.db.exec('DELETE FROM CHAMADA_API; DELETE FROM AVISO_GASTO; DELETE FROM ENTREGA; DELETE FROM CONFIG; DELETE FROM CACHE;');
   s.pushes.length = 0;
 });
 
@@ -119,6 +120,67 @@ test('avisos de gasto: 50%, 80%, uma vez por marco, só o mais alto manda push',
   assert.deepEqual(resumo.avisos_gasto.map((a) => a.marco), ['50', '80', 'teto']);
   assert.equal(resumo.teto_duro_usd, 10);
 });
+
+/** Push de gasto com falhas: `resposta(endpoint, tentativa)` devolve o statusCode do erro ou nada (sucesso). */
+async function comFalhas(resposta, fn) {
+  const original = s.ctx.enviarPush, inicio = s.relogio.atual, tentativas = [];
+  await admin.pedir('/api/aparelho/push', { metodo: 'PUT', corpo: { push: SUB(77) } });
+  s.ctx.enviarPush = async (sub, p) => {
+    tentativas.push(sub.endpoint);
+    const statusCode = resposta(sub.endpoint, tentativas.filter((e) => e === sub.endpoint).length);
+    if (statusCode) throw Object.assign(new Error('falhou'), { statusCode });
+    return original(sub, p);
+  };
+  const ir = async (iso) => { s.relogio.atual = new Date(iso); await rodarCiclo(s.ctx); };
+  const estados = () => s.db.prepare('SELECT estado FROM ENTREGA ORDER BY id').all().map((l) => l.estado);
+  const enviados = () => s.db.prepare("SELECT enviados FROM AVISO_GASTO WHERE marco = '50'").get().enviados;
+  try { await fn({ tentativas, ir, estados, enviados }); } finally { s.ctx.enviarPush = original; s.relogio.atual = inicio; }
+}
+
+test('aviso de gasto que falha com 500 é reenviado pelo agendador só a quem não recebeu, e o painel conta', async () => {
+  const outro = s.cliente();
+  await outro.pedir('/api/sessao', { metodo: 'POST', corpo: { credential: tokenGoogle({ sub: 'a', email: 'admin@exemplo.com', name: 'Dona' }) } });
+  await outro.pedir('/api/aparelho/push', { metodo: 'PUT', corpo: { push: SUB(78) } });
+  await comFalhas((e, t) => (e === SUB(77).endpoint && t === 1 ? 500 : null), async ({ tentativas, ir, enviados }) => {
+    gastar(2.6);
+    await ir('2026-11-14T12:00:00Z');
+    assert.deepEqual(s.pushes.map((p) => p.endpoint), [SUB(78).endpoint]);
+    assert.equal(enviados(), 1);
+    for (let m = 1; m < 10; m++) await ir(`2026-11-14T12:0${m}:00Z`);
+    assert.deepEqual(s.pushes.map((p) => p.endpoint), [SUB(78).endpoint, SUB(77).endpoint]);
+    assert.match(s.pushes[1].titulo, /Metade/);
+    assert.equal(s.pushes[1].url, '/admin/');
+    assert.equal(tentativas.length, 3);
+    assert.equal(enviados(), 2);
+  });
+  s.db.prepare('UPDATE APARELHO SET push_endpoint = NULL WHERE push_endpoint = ?').run(SUB(78).endpoint);
+});
+
+test('aviso de gasto: 400 não é reenviado', () => comFalhas(() => 400, async ({ tentativas, ir, estados }) => {
+  gastar(2.6);
+  await ir('2026-11-14T12:00:00Z');
+  await ir('2026-11-14T12:10:00Z');
+  assert.equal(tentativas.length, 1);
+  assert.deepEqual(estados(), ['falhou']);
+}));
+
+test('aviso de gasto pendente não sai depois que o mês vira', () => comFalhas((_, t) => (t === 1 ? 503 : null), async ({ tentativas, ir, estados }) => {
+  s.relogio.atual = new Date('2026-11-30T23:59:30Z');
+  gastar(2.6);
+  await ir('2026-11-30T23:59:30Z');
+  await ir('2026-12-01T00:01:00Z');
+  assert.equal(tentativas.length, 1);
+  assert.deepEqual(estados(), ['expirada']);
+}));
+
+test('quem deixou de ser admin não recebe o reenvio do aviso de gasto', () => comFalhas(() => 500, async ({ tentativas, ir, estados }) => {
+  gastar(2.6);
+  await ir('2026-11-14T12:00:00Z');
+  process.env.ADMIN_EMAILS = 'outra@exemplo.com';
+  try { await ir('2026-11-14T12:05:00Z'); } finally { process.env.ADMIN_EMAILS = 'admin@exemplo.com'; }
+  assert.equal(tentativas.length, 1);
+  assert.deepEqual(estados(), ['cancelada']);
+}));
 
 test('avisos só vão para aparelhos de admin, e o teste manda um push', async () => {
   const comum = s.cliente();
