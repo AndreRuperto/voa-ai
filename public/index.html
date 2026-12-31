@@ -44,6 +44,7 @@
   <symbol id="i-instalar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3M10 18h4M17 5v7M14 9.5l3 3 3-3"/></symbol>
   <symbol id="i-cheia" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8"/></symbol>
+  <symbol id="i-tocar" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
   <symbol id="i-lista"viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
   <!-- ícone do app (10): arco tracejado em céu chegando ao ponto aceso -->
   <symbol id="i-marca" viewBox="0 0 30 22"><path d="M2 20 Q 10 2 24 6" fill="none" stroke="#5CC8FF" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 4.5"/><circle cx="25" cy="6" r="4" fill="#FFB547"/></symbol>
@@ -97,6 +98,7 @@
     <button class="botao" type="submit" id="acompanhar">Acompanhar voo</button>
   </form>
   <a class="botao botao--secundario" href="#rota"><svg aria-hidden="true"><use href="#i-aviao"/></svg>Não sabe o número? Buscar pela rota</a>
+  <a class="botao botao--secundario" href="#demo"><svg aria-hidden="true"><use href="#i-tocar"/></svg>Ver um voo de exemplo</a>
   <button class="botao botao--secundario" type="button" data-instalar hidden><svg aria-hidden="true"><use href="#i-instalar"/></svg>Instalar no celular</button>
   <p class="privacidade">Sem cadastro e sem senha. Os dados do voo são apagados 7 dias depois do pouso.</p>
 </section>
@@ -149,6 +151,7 @@
 <section class="tela" data-tela="status" aria-labelledby="t-status">
   <div class="cabeca">
     <a class="voltar" href="#meus-voos"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Meus voos</a>
+    <a class="voltar voltar--demo" href="#inicio"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a>
     <button class="botao botao--icone recolher" type="button" data-recolher="sim" aria-label="Esconder detalhes e ver só o globo" hidden><svg class="so-desktop" aria-hidden="true"><use href="#i-painel"/></svg><svg class="so-celular" aria-hidden="true"><use href="#i-cheia"/></svg></button>
   </div>
   <div id="st-cabeca" class="cabeca-status"></div>
@@ -281,6 +284,19 @@
 </section>
 
 </main>
+
+<!-- Demonstração (#demo): o aviso como chega no celular e a barra que diz, o tempo todo, que o voo é de exemplo. -->
+<div class="demo-push" id="demo-push" role="status" hidden></div>
+<section class="demo-barra" id="demo-barra" aria-label="Demonstração" hidden>
+  <p class="demo-barra__topo"><strong class="demo-barra__selo">Exemplo: este voo não existe</strong><span class="num" id="demo-etapa"></span></p>
+  <div class="demo-barra__trilho" aria-hidden="true"><i id="demo-trilho"></i></div>
+  <div class="demo-barra__botoes">
+    <button class="botao botao--secundario" type="button" id="demo-pausar">Pausar</button>
+    <button class="botao botao--secundario" type="button" id="demo-recomecar">Recomeçar</button>
+    <button class="botao" type="button" id="demo-proxima">Próxima etapa</button>
+    <a class="botao" href="#inicio" id="demo-real" hidden>Acompanhar um voo de verdade</a>
+  </div>
+</section>
 
 <dialog class="folha" id="folha" aria-labelledby="folha-titulo">
   <form method="dialog" class="folha__corpo">

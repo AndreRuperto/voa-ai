@@ -12,6 +12,8 @@ O nome é um trocadilho: *"tô indo aí"* virou *"voa aí"*.
 
 A busca ao vivo na AeroAPI está aberta só para convidados (o plano usado é de uso pessoal); para ver o app funcionando sem chave, rode o modo simulado: `npm run simular`.
 
+**Demonstração:** [voaai.up.railway.app/#demo](https://voaai.up.railway.app/#demo) mostra um voo de exemplo do portão ao portão em cerca de 1 min, com os avisos na tela. Roda só no navegador: não chama a API nem grava nada.
+
 **Como rodar e testar**
 
 ```bash

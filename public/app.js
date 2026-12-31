@@ -9,6 +9,7 @@ import { criarPainelCelular } from '/painel-celular.js';
 import { SeletorPais } from '/seletor-pais.js';
 import { VERSAO_LUGARES } from '/paises.js';
 import { BuscaAeroporto } from '/seletor-aeroporto.js';
+import { APELIDO, DURACAO_TOTAL, ETAPAS, avisosAte, inicioDaEtapa, momento } from '/demo.js';
 import { hora, diaISO, diasDeBusca, diaRelativo, nomeDoDia, duracao, minutosEntre, esc, plural, textoCedo } from '/formato.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -61,6 +62,9 @@ const esqueleto = (n = 3) => `<div class="esqueleto" aria-hidden="true"><i class
 const codigo = v => v?.ident_iata || v?.ident || '';
 const fusoDe = v => v?.destino?.fuso || undefined;
 const h = v => v?.horarios || {};
+/** O relógio da tela do voo. Na demonstração, a hora é a do voo de exemplo. */
+let relogioDemo = null;
+const agora = () => relogioDemo || new Date();
 const nomeCurto = a => (a?.nome && a.nome.length <= 22 ? a.nome : a?.cidade || a?.nome || a?.iata || '');
 const cidade = a => a?.cidade || a?.nome || a?.iata || '';
 // com o estado, nos aeroportos do Brasil: "São Paulo, SP" e "Congonhas (SP)"
@@ -89,11 +93,11 @@ function progresso(v) {
   if (v.estado === 'pousou' || v.estado === 'no_portao_destino') return 1;
   if (v.estado !== 'em_voo') return 0;
   const ini = h(v).decolagem_real || h(v).saida_real, fim = h(v).pouso_estimado || h(v).pouso_previsto;
-  const total = minutosEntre(ini, fim), feito = minutosEntre(ini, new Date());
+  const total = minutosEntre(ini, fim), feito = minutosEntre(ini, agora());
   if (total > 0 && feito !== null) return Math.min(.99, Math.max(.01, feito / total));
   return Math.min(.99, Math.max(.01, Number(v.progresso) || .5));
 }
-const faltaMin = v => Math.max(0, minutosEntre(new Date(), h(v).pouso_estimado || h(v).pouso_previsto) || 0);
+const faltaMin = v => Math.max(0, minutosEntre(agora(), h(v).pouso_estimado || h(v).pouso_previsto) || 0);
 
 /** O que a placa diz em cada estado (cor + palavra, nunca só cor). */
 function infoEstado(v) {
@@ -1013,6 +1017,63 @@ async function telaStatus([id], { silencioso = false } = {}) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && rotaAtual().nome === 'status' && statusId) telaStatus([statusId], { silencioso: true }); });
 
+/* ============================================================ DEMONSTRAÇÃO (public/demo.js): só no navegador, sem API */
+const TIQUE_DEMO_MS = 100, PUSH_DEMO_MS = 6500, SEGUIR_AVIAO_MS = 2000;
+let demo = null;   // { timer, decorrido, antes, pausado, indice, seguiu }
+const cartaoPush = (texto, quando) => `<span class="previa__icone" aria-hidden="true"><svg><use href="#i-marca"/></svg></span>
+  <span class="previa__app"><span>Voa Aí</span><span class="num">${esc(quando)}</span></span><span class="previa__texto">${esc(texto)}</span>`;
+function telaDemo() {
+  pararDemo();
+  $('#st-conexao').innerHTML = ''; $('#st-conexao').dataset.chave = ''; $('#st-acoes').dataset.chave = '';
+  $('#st-acoes').innerHTML = `<p class="privacidade">Os avisos têm o mesmo texto que o app manda de verdade. Esta demonstração roda só no seu navegador e não grava nada.</p>
+    <a class="botao botao--secundario" href="#inicio">Acompanhar um voo de verdade</a>`;
+  demo = { decorrido: 0, antes: performance.now(), pausado: reduzir, indice: -1, seguiu: 0 };
+  $('#demo-barra').hidden = false;
+  demo.timer = setInterval(() => {
+    const t = performance.now(), passou = t - demo.antes; demo.antes = t;
+    if (demo.pausado || document.hidden) return;
+    demo.decorrido = Math.min(DURACAO_TOTAL, demo.decorrido + Math.min(passou, 1000));
+    pintarDemo();
+  }, TIQUE_DEMO_MS);
+  pintarDemo();
+}
+function pararDemo() {
+  if (!demo) return;
+  clearInterval(demo.timer); demo = null; relogioDemo = null;
+  $('#demo-barra').hidden = true; $('#demo-push').hidden = true;
+}
+function irParaEtapa(i) { demo.decorrido = inicioDaEtapa(i); pintarDemo(); }
+function pintarDemo() {
+  const m = momento(demo.decorrido), v = m.voo, insc = { apelido: APELIDO }, mudou = m.indice !== demo.indice, primeira = demo.indice < 0;
+  relogioDemo = m.agora;
+  pintarCabecaStatus(v, insc);
+  const info = pintarCorpoStatus(v, insc);
+  if (mudou) {
+    demo.indice = m.indice;
+    // no celular o globo fica o tempo todo, para a tela não pular entre uma etapa e outra
+    cenaStatus(v, { ...info, globoCelular: true }, !primeira);
+    if (!primeira && modoCamera !== 'livre') globo?.modo(modoCamera);
+    $('#demo-etapa').innerHTML = `${m.indice + 1} de ${ETAPAS.length}<span class="demo-barra__nome"> · ${esc(m.nome)}</span>`;
+    const avisos = avisosAte(m.indice).reverse();
+    pintar($('#st-avisos'), avisos.length ? `<section class="demo-avisos" aria-labelledby="t-demo-avisos"><h2 id="t-demo-avisos">Avisos que chegaram no celular</h2>
+      <ol>${avisos.map(a => `<li class="previa">${cartaoPush(a.corpo, hora(a.quando, fusoDe(v)))}</li>`).join('')}</ol></section>` : '');
+    if (m.aviso) $('#demo-push').innerHTML = `<div class="previa">${cartaoPush(m.aviso.corpo, 'agora')}</div>`;
+  } else if (v.estado === 'em_voo') {
+    globo?.definirVoos([paraGlobo(v)]);
+    if (info.hud) preencherHud($('#hud'), info.hud);
+    if (modoCamera === 'aviao' && demo.decorrido - demo.seguiu > SEGUIR_AVIAO_MS) { demo.seguiu = demo.decorrido; globo?.modo('aviao'); }
+  }
+  $('#demo-push').hidden = !m.aviso || m.naEtapa > PUSH_DEMO_MS;
+  $('#demo-trilho').style.width = `${demo.decorrido / DURACAO_TOTAL * 100}%`;
+  const ultima = m.indice === ETAPAS.length - 1, tinhaFoco = [$('#demo-pausar'), $('#demo-proxima')].includes(document.activeElement);
+  $('#demo-pausar').textContent = demo.pausado ? 'Continuar' : 'Pausar';
+  $('#demo-pausar').hidden = ultima; $('#demo-proxima').hidden = ultima; $('#demo-real').hidden = !ultima;
+  if (ultima && tinhaFoco) $('#demo-real').focus({ preventScroll: true });
+}
+$('#demo-pausar').addEventListener('click', () => { demo.pausado = !demo.pausado; pintarDemo(); });
+$('#demo-proxima').addEventListener('click', () => irParaEtapa(demo.indice + 1));
+$('#demo-recomecar').addEventListener('click', () => { if (!reduzir) demo.pausado = false; demo.seguiu = 0; irParaEtapa(0); });
+
 async function compartilhar_(v) {
   const url = `${location.origin}/v/${encodeURIComponent(v.fa_flight_id)}`, cod = codigo(v);
   const dados = { title: `Voo ${cod} · Voa Aí`, text: `Acompanhe o voo ${cod} comigo no Voa Aí`, url };
@@ -1338,7 +1399,8 @@ listaMapa.addEventListener('mouseover', e => {
   globo?.focar(globo.tem(li.dataset.voo) ? li.dataset.voo : null);
 });
 
-const TELAS = { inicio: telaInicio, confirmacao: telaConfirmacao, status: telaStatus, 'meus-voos': telaMeusVoos, rota: telaRota, entrar: telaEntrar, mapa: telaMapa };
+const TELAS = { inicio: telaInicio, confirmacao: telaConfirmacao, status: telaStatus, 'meus-voos': telaMeusVoos, rota: telaRota, entrar: telaEntrar, mapa: telaMapa, demo: telaDemo };
+const SECAO = { demo: 'status' };   // a demonstração usa a própria tela do voo
 function rotaAtual() {
   const [nome, ...args] = location.hash.replace(/^#/, '').split('/');
   return { nome: TELAS[nome] ? nome : 'inicio', args: args.map(a => { try { return decodeURIComponent(a); } catch { return a; } }) };
@@ -1346,8 +1408,9 @@ function rotaAtual() {
 let telaAtual = null;
 function mostrar(focar = false) {
   const { nome, args } = rotaAtual();
+  if (nome !== 'demo') { pararDemo(); carregarSessao(); }
   pintarDias();
-  $$('.tela').forEach(s => s.classList.toggle('ativa', s.dataset.tela === nome));
+  $$('.tela').forEach(s => s.classList.toggle('ativa', s.dataset.tela === (SECAO[nome] || nome)));
   document.body.dataset.tela = nome;
   if (nome !== telaAtual) painelVoo.abrirDireto();
   if (nome !== 'status') { pararAtualizacao(); statusId = null; }
@@ -1362,20 +1425,25 @@ addEventListener('hashchange', () => mostrar(true));
 addEventListener('scroll', () => document.body.toggleAttribute('data-rolado', scrollY > 8), { passive: true });
 
 /* ============================================================ INÍCIO DO APP */
-async function iniciar() {
-  // link compartilhado: /v/<fa_flight_id> abre o status desse voo
-  const link = location.pathname.match(/^\/v\/([^/?#]+)\/?$/);
-  if (link && !location.hash) history.replaceState(null, '', `/#status/${link[1]}`);
-  mostrarCaixasIOS();
+let sessao = null;
+/** Conta, voos salvos e service worker. Quem abre direto a demonstração só passa por aqui ao sair dela. */
+function carregarSessao() { return (sessao ??= carregarSessao_()); }
+async function carregarSessao_() {
   registrarSW();
   const config = estado.configPronta = get('/api/config').then(c => { mostrarSeloSimulado(c); return (estado.config = c); }).catch(() => null);
   const eu = estado.euPronta = carregarEu(), insc = carregarInscricoes();
-  mostrar();
   await config; await eu; await insc;
   // repinta a tela atual com o que chegou (contador, limites, voos no globo)
   const { nome } = rotaAtual();
   if (nome === 'inicio') telaInicio();
   if (nome === 'entrar') pintarConta();
   if (nome === 'meus-voos') { pintarMeusVoos(); cenaLista(); }
+}
+function iniciar() {
+  // link compartilhado: /v/<fa_flight_id> abre o status desse voo
+  const link = location.pathname.match(/^\/v\/([^/?#]+)\/?$/);
+  if (link && !location.hash) history.replaceState(null, '', `/#status/${link[1]}`);
+  mostrarCaixasIOS();
+  mostrar();
 }
 iniciar();

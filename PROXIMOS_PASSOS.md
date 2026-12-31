@@ -1,17 +1,25 @@
 # Próximos passos
 
-## 29/12/2026: avisos confiáveis (branch `fix/avisos-confiaveis`, sem merge)
+## 29/12/2026: demonstração para recrutador (branch `feat/demonstracao`, sem merge)
+
+- Feito: botão "Ver um voo de exemplo" no início e link `/#demo`. Voo inventado (`public/demo.js`) na tela do voo de
+  verdade, 7 etapas em 1 min, com pausar, próxima etapa e recomeçar. Sem API, sem cookie e sem gravar.
+- Os textos dos avisos agora moram em `public/mensagens.js`; `server/mensagens.js` só repassa.
+- Testes: `node --test test/demo.test.js` e `npx playwright test demo`.
+- [ ] Publicar só depois do voo real do André (30/12, 16h55): o merge na `main` publica sozinho
+- [ ] Ver a demonstração num celular de verdade
+
+## 29/12/2026: avisos confiáveis (PR 13, no ar desde 29/12 às 8h25)
 
 - Feito: fila de entrega dos pushes com reenvio (`server/entregas.js`, migração 4), limite de 10 s na AeroAPI e no push,
   `/saude` com a última rodada do agendador, reserva de 20% do teto duro para o agendador, "ainda é cedo" na busca e o
   fim do "Indo para o portão" eterno.
 - Causa do G3 1010 (26/12): a FlightAware marcou "Arrived" e nunca mandou `actual_in`. Conferido no banco de produção.
 - Testes: `npm test` e `npx playwright test busca-cedo`.
-- [ ] Não publicar antes do voo real do André (30/12, 16h55); melhor fazer o merge só depois do pouso. O merge na `main` publica sozinho.
+- [ ] Conferir os avisos no voo real do André (30/12, 16h55)
 - [ ] Ver um reenvio real chegar no celular (só testado com o serviço de push simulado)
 - [ ] A busca por rota e "Tem conexão em…?" ainda dizem "não achamos" quando é só cedo demais
 - [ ] Os avisos de gasto aos admins ainda não usam a fila: push que falha não é reenviado
-- [ ] Demonstração para recrutador (PR 2): esperando o ok do André no roteiro
 
 ## 27/12/2026: pendências da revisão de código de 18/12
 

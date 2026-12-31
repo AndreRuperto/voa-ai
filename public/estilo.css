@@ -554,3 +554,34 @@ dialog.folha::backdrop { background: rgba(5, 9, 15, .6); }
 .filtros-mapa a[aria-current="page"] { background: var(--c-tinta); color: var(--c-placa-tinta); border-color: var(--c-tinta); }
 .filtros-mapa a:focus-visible { outline: 3px solid var(--c-foco); outline-offset: 2px; }
 
+/* ============================================================ DEMONSTRAÇÃO (#demo) */
+.voltar--demo, body[data-tela="demo"] .voltar:not(.voltar--demo) { display: none; }
+body[data-tela="demo"] .voltar--demo { display: inline-flex; }
+body[data-tela="demo"] .recolher, body[data-tela="demo"] .puxador { display: none; }   /* a barra ocupa o lugar da ponta do painel */
+body[data-tela="demo"] .painel { --demo-barra: 136px; padding-bottom: calc(var(--demo-barra) + var(--e-6) + env(safe-area-inset-bottom)); }
+body[data-tela="demo"][data-globo-celular] .painel { padding-top: var(--e-4); }
+.demo-barra { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--e-2);
+  padding: var(--e-3) var(--e-4) calc(var(--e-3) + env(safe-area-inset-bottom)); background: var(--c-superficie); border-top: 1px solid var(--c-linha); }
+.demo-barra__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-1) var(--e-3); font-size: var(--fs-pp); }
+.demo-barra__selo { background: var(--c-pista); color: var(--c-placa-tinta); border-radius: var(--r-placa); padding: 2px var(--e-2); font: 700 var(--fs-pp)/1.4 var(--f-placa); }
+.demo-barra__trilho { height: 4px; border-radius: 2px; background: var(--c-campo); overflow: hidden; }
+.demo-barra__trilho i { display: block; height: 100%; width: 0; background: var(--c-ceu); }
+.demo-barra__botoes { display: flex; gap: var(--e-2); }
+.demo-barra__botoes .botao { width: auto; flex: 1 1 auto; min-height: 44px; padding: 0 var(--e-3); font-size: var(--fs-pp); white-space: nowrap; }
+.demo-push { position: fixed; z-index: 6; top: calc(64px + var(--e-2)); left: var(--e-4); right: var(--e-4); max-width: 420px; margin: 0 auto; }
+.demo-push .previa { box-shadow: 0 12px 32px rgba(0, 0, 0, .5); border-color: var(--c-linha-forte); animation: demo-push 320ms var(--m-curva); }
+@media (max-width: 479.98px) {   /* a placa já diz a etapa; aqui, só o número, para a barra não mudar de altura */
+  .demo-barra__nome { display: none; }
+  .demo-barra__botoes .botao { padding: 0 var(--e-2); }
+  #demo-real { flex: 100 1 0; min-width: 0; white-space: normal; text-align: center; }
+}
+@keyframes demo-push { from { transform: translateY(-16px); opacity: 0; } }
+.demo-avisos { display: flex; flex-direction: column; gap: var(--e-3); }
+.demo-avisos h2 { font-size: var(--fs-p); }
+.demo-avisos ol { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--e-2); }
+@media (min-width: 960px) {
+  body[data-tela="demo"] .painel { bottom: calc(var(--e-5) + 136px + var(--e-3)); padding-bottom: var(--e-6); }
+  .demo-barra { left: var(--e-5); right: auto; bottom: var(--e-5); width: var(--painel-l); min-height: 136px; justify-content: center;
+    padding: var(--e-4) var(--e-5); border: 1px solid var(--c-linha); border-radius: var(--r-painel); }
+  .demo-push { top: 84px; left: auto; right: var(--e-5); width: 420px; }
+}
