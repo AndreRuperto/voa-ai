@@ -31,3 +31,23 @@ A US$ 0,005 por consulta (`/flights/{id}`), inscrição 4 h antes da saída, 15 
 | voo de 2 h cancelado 2 h antes | 3 | 0,015 | 333 |
 
 A ADR 009 estimava "umas 25" consultas no voo de 12 h; a medição deu 28 (o cruzeiro consulta a cada 45 min).
+
+## Primeiro carregamento no celular ([31/12/2026](2026-12-31-lighthouse/))
+
+Lighthouse 12.8.2, modo celular (rede e processador simulados), página inicial em produção, rodadas alternadas no mesmo
+PC. JSON bruto de cada rodada em `.json.gz`. Das 10 rodadas, 3 falharam (`NO_NAVSTART`) e ficaram de fora.
+
+| Mediana | Com as fontes do Google (4 rodadas) | Só fontes do sistema (3 rodadas) |
+|---|---|---|
+| Nota de desempenho | 90 (85 a 91) | 98 |
+| Texto principal na tela (LCP) | 3,4 s | 2,1 s |
+| Primeiro conteúdo (FCP) | 2,0 s | 1,7 s |
+| Baixado | 182 KB | 71 KB |
+
+Acessibilidade, boas práticas e SEO deram 100 nas rodadas válidas. As fontes do sistema foram simuladas bloqueando
+`fonts.googleapis.com` e `fonts.gstatic.com` (`--blocked-url-patterns`), sem mudar o site. São 109 KB de fontes: Bricolage
+Grotesque, 76 KB, e Atkinson Hyperlegible Next, 33 KB. Servir as fontes de `public/` ainda não foi medido.
+
+```bash
+npx lighthouse@12 https://voaai.up.railway.app/ --form-factor=mobile --output=json --output-path=saida.json
+```
